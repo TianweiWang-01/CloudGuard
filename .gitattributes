@@ -1,0 +1,3 @@
+# Preserve upstream artifact bytes so manifest checksums survive every checkout.
+models/pretrained/** -text
+models/pretrained/careerbytecode_xgboost/*.json whitespace=cr-at-eol
