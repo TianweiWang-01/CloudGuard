@@ -218,3 +218,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Downloaded transactions and local artifacts
+data/raw/*
+data/processed/*
+*.joblib
+.DS_Store

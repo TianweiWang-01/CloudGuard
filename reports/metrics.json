@@ -1,0 +1,100 @@
+{
+  "dataset_rows": 284807,
+  "duplicates_removed": 1081,
+  "splits": {
+    "train": {
+      "rows": 170235,
+      "frauds": 342,
+      "time_min": 0.0,
+      "time_max": 120392.0
+    },
+    "validation": {
+      "rows": 56745,
+      "frauds": 57,
+      "time_min": 120393.0,
+      "time_max": 145233.0
+    },
+    "test": {
+      "rows": 56746,
+      "frauds": 74,
+      "time_min": 145234.0,
+      "time_max": 172792.0
+    }
+  },
+  "selection": "highest validation average precision; threshold maximizes validation F1",
+  "candidates": {
+    "logistic_regression": {
+      "training_seconds": 0.14888525000424124,
+      "threshold": 0.9999917078229088,
+      "validation": {
+        "average_precision": 0.7726702702502976,
+        "roc_auc": 0.9709044520700565,
+        "precision": 0.9302325581395349,
+        "recall": 0.7017543859649122,
+        "f1": 0.8,
+        "confusion_matrix": [
+          [
+            56685,
+            3
+          ],
+          [
+            17,
+            40
+          ]
+        ]
+      }
+    },
+    "random_forest": {
+      "training_seconds": 14.152308167002047,
+      "threshold": 0.37944038667547303,
+      "validation": {
+        "average_precision": 0.7614695047721874,
+        "roc_auc": 0.9652684933473961,
+        "precision": 0.9555555555555556,
+        "recall": 0.7543859649122807,
+        "f1": 0.8431372549019608,
+        "confusion_matrix": [
+          [
+            56686,
+            2
+          ],
+          [
+            14,
+            43
+          ]
+        ]
+      }
+    }
+  },
+  "selected_model": "logistic_regression",
+  "test": {
+    "average_precision": 0.7466198192371749,
+    "roc_auc": 0.9818505158179072,
+    "precision": 0.9423076923076923,
+    "recall": 0.6621621621621622,
+    "f1": 0.7777777777777778,
+    "confusion_matrix": [
+      [
+        56669,
+        3
+      ],
+      [
+        25,
+        49
+      ]
+    ]
+  },
+  "always_legitimate_test": {
+    "accuracy": 0.9986959433264019,
+    "recall": 0,
+    "f1": 0
+  },
+  "model_sha256": "8b23ad9b94882423355aee7f962e3b5f49da987ad3f6c042bef39a3d9121dfc7",
+  "export_check": "All 56746 held-out rows: JSON inference matches sklearn probabilities and labels",
+  "versions": {
+    "python": "3.13.15",
+    "sklearn": "1.9.1",
+    "numpy": "2.5.4",
+    "pandas": "3.1.1"
+  }
+}
