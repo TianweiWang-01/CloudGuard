@@ -1,47 +1,47 @@
-# 首次训练结果 / Baseline results
+# Baseline training results
 
-## 可以直接用，不需要每次重新训练
+## Ready to use without retraining for each demo
 
-部署文件是 `models/model.json`。它包含模型参数、特征顺序、训练得到的 scaler，以及验证集选择的分类阈值。Lambda 使用标准库推论，不用安装 sklearn。
+The deployment artifact is `models/model.json`. It contains the model parameters, feature order, fitted scaler, and validation-selected classification threshold. Lambda inference uses the Python standard library and does not require sklearn.
 
-我们参考 ULB 团队实践手册中的常用基线，独立训练了 Logistic Regression 和 Random Forest；没有下载或复用别人的模型权重。模型按验证集 AP 选择，而不是按测试集选分数更高的模型。
+We independently trained Logistic Regression and Random Forest using common baselines discussed in the ULB practical handbook. We did not download or reuse third-party model weights. Model selection used validation AP, rather than choosing the model with the highest test score.
 
-| 模型 | 验证集 AP | 验证集 Precision | 验证集 Recall | 验证集 F1 |
+| Model | Validation AP | Validation precision | Validation recall | Validation F1 |
 |---|---:|---:|---:|---:|
-| Logistic Regression（选用） | 0.7727 | 93.02% | 70.18% | 0.8000 |
+| Logistic Regression (selected) | 0.7727 | 93.02% | 70.18% | 0.8000 |
 | Random Forest | 0.7615 | 95.56% | 75.44% | 0.8431 |
 
-选择标准是 AP，因此虽然 Random Forest 在其验证集阈值下 F1 较高，本次仍选 LR。不要在看到测试结果后更换选择标准。
+The selection criterion was AP. Although Random Forest achieved higher F1 at its validation-selected threshold, LR was selected for this experiment. Do not change the selection criterion after inspecting test results.
 
-## 独立时间测试集
+## Held-out chronological test set
 
-原始数据 284,807 行；删除 1,081 个完全重复行，防止相同记录跨集合。按 Time 排序切分，边界上的相同时间戳保留在同一集合。
+The original dataset contains 284,807 rows. We removed 1,081 exact duplicate rows to prevent identical records from appearing in different splits. Transactions were sorted by Time, with equal timestamps at split boundaries kept in the same split.
 
-| 集合 | 交易数 | 欺诈数 |
+| Split | Transactions | Frauds |
 |---|---:|---:|
-| 训练 | 170,235 | 342 |
-| 验证 | 56,745 | 57 |
-| 测试 | 56,746 | 74 |
+| Training | 170,235 | 342 |
+| Validation | 56,745 | 57 |
+| Test | 56,746 | 74 |
 
-最终模型测试结果：
+Final model test results:
 
-- Precision：94.23%
-- Recall：66.22%
-- F1：0.7778
-- Average precision（AP）：0.7466
-- ROC-AUC：0.9819
-- 74 笔欺诈中识别出 49 笔，漏掉 25 笔；正常交易误报 3 笔。
+- Precision: 94.23%
+- Recall: 66.22%
+- F1: 0.7778
+- Average precision (AP): 0.7466
+- ROC-AUC: 0.9819
+- Detected 49 of 74 frauds, missed 25 frauds, and falsely flagged 3 legitimate transactions.
 
-这是一个误报少、仍有明显漏报的课程基线。不能宣称能识别所有欺诈，也不能把模型分数当作已校准的真实欺诈概率。验证集 F1 选择的阈值约为 0.999991708；高阈值与加权模型及分数分布有关，不是 99.999% 的置信保证。
+This coursework baseline produces few false alarms but still misses a substantial number of frauds. It does not detect every fraud, and model scores should not be interpreted as calibrated fraud probabilities. The threshold selected by validation F1 is approximately 0.999991708. This high threshold reflects the weighted model and its score distribution; it is not a 99.999% confidence guarantee.
 
-图见 [test_evaluation.png](test_evaluation.png)，完整数值与环境见 [metrics.json](metrics.json)。
+See [test_evaluation.png](test_evaluation.png) for the chart and [metrics.json](metrics.json) for complete results and environment details.
 
-## 展示时的说法
+## Suggested presentation wording
 
-“我们本地训练了两个成熟的传统机器学习基线，通过验证集选择模型和阈值，再在时间上更晚、保持自然类别比例的测试集评估。云端只加载模型做预测，交易流来自历史测试数据回放。”
+“We trained two established machine-learning baselines locally, selected the model and threshold using validation data, and evaluated the frozen model on a later chronological test set with its natural class distribution. The cloud system only loads the model for inference, and the transaction stream replays historical held-out data.”
 
-全量原始数据、测试 CSV 和人为提高欺诈比例的展示 CSV 保留在本地，可用下载和训练脚本重建。展示 CSV 不能用于计算正式评估指标。
+The complete raw dataset, test CSV, and demo CSV with an intentionally increased fraud proportion remain local. They can be regenerated using the download and training scripts. The curated demo CSV must not be used to calculate formal evaluation metrics.
 
-## 尚未完成
+## Remaining work
 
-AWS 真实部署、端到端延迟测试和 Dashboard。仓库提供 Kinesis 发送脚本、Lambda 处理器和 ZIP 打包工具，但本地测试通过不代表已在 AWS 验证。
+Live AWS deployment, end-to-end latency measurement, and the dashboard remain to be completed. This repository includes a Kinesis producer, Lambda handler, and ZIP packaging utility. Passing local tests does not establish that the integration has been verified on AWS.

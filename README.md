@@ -4,7 +4,7 @@ CSE4207 Cloud Computing With Big Data Applications — credit-card fraud detecti
 
 **Architecture:** held-out ULB transaction replay → Kinesis Data Streams → Lambda inference → DynamoDB → dashboard (future work).
 
-## 已完成 / What is included
+## What is included
 
 - Download and validate the complete ULB dataset (284,807 rows, 492 frauds).
 - Train two established baselines: weighted Logistic Regression and Random Forest.
@@ -17,7 +17,7 @@ CSE4207 Cloud Computing With Big Data Applications — credit-card fraud detecti
 
 **Not yet deployed:** no AWS resources have been created by these scripts. Real Kinesis → Lambda → DynamoDB integration and a dashboard still need to be completed in your AWS account.
 
-## Quick start / 本地运行
+## Quick start
 
 Use Python 3.13 and `curl` (macOS/Linux). Run from the repository root:
 
@@ -32,7 +32,7 @@ python -m unittest discover -s tests -v
 python scripts/package_lambda.py
 ```
 
-**模型已经训练好：** `models/model.json` is committed. You do not need to retrain for each demo. The download/train commands reproduce the experiment and generate local replay CSVs. For a quick inference check without downloading data:
+**Pretrained model included:** `models/model.json` is committed. You do not need to retrain for each demo. The download/train commands reproduce the experiment and generate local replay CSVs. For a quick inference check without downloading data:
 
 ```bash
 python -c 'import json; from cloudguard.inference import Predictor; print(Predictor().predict(json.load(open("models/example_transaction.json"))["features"]))'
@@ -40,7 +40,7 @@ python -c 'import json; from cloudguard.inference import Predictor; print(Predic
 
 See [reports/metrics.json](reports/metrics.json) for actual results, splits, threshold, versions, and model checksum; [reports/test_evaluation.png](reports/test_evaluation.png) contains test PR and confusion-matrix plots. AP is the average-precision summary of the precision-recall curve, not accuracy or trapezoidal PR area.
 
-## Data and experimental boundaries / 数据说明
+## Data and experimental boundaries
 
 Original: [ULB / Worldline dataset](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud).
 Download mirror: the public CSV used by [TensorFlow's official tutorial](https://www.tensorflow.org/tutorials/structured_data/imbalanced_data).
@@ -54,7 +54,7 @@ Source and SHA-256 are recorded in [reports/data_source.json](reports/data_sourc
 - Scores are model outputs, **not calibrated fraud probabilities**, especially with class weighting. The threshold maximizes validation F1 for this coursework example; it does not optimize financial cost.
 - Only two days of anonymized historical data are available. Chronological evaluation is more realistic than random mixing, but cannot establish production performance or robustness to future drift.
 
-## Kinesis / Lambda setup / 云端下一步
+## Kinesis / Lambda setup
 
 Keep resources in the same region. Follow the [official Kinesis/Lambda tutorial](https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis-example.html).
 
@@ -76,7 +76,7 @@ The producer needs `kinesis:PutRecord` on that stream. Do not put AWS keys in th
 
 Model inference uses only Python's standard library; Lambda's managed Python runtime supplies boto3 for DynamoDB. Training packages in `requirements.txt` are **not** needed in the Lambda ZIP. `models/model.joblib` is generated locally for sklearn inspection, while the portable JSON is the deployment artifact.
 
-## References / 参考方案
+## References
 
 We independently implement standard sklearn baselines and retrain them on this project's own split; no third-party trained pickle/joblib is loaded.
 
