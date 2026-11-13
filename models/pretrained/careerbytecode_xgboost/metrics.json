@@ -1,0 +1,14 @@
+{
+  "pr_auc": 0.8049625675505532,
+  "roc_auc": 0.9656254211565618,
+  "recall_at_threshold": 0.7466666666666667,
+  "precision_at_threshold": 0.875,
+  "f1_at_threshold": 0.8057553956834532,
+  "no_skill_pr_auc": 0.001317,
+  "recommended_threshold": 0.7017,
+  "precision_target": 0.9,
+  "primary_metric": "pr_auc",
+  "test_frauds": 75,
+  "test_n": 56962,
+  "shap_top5": "V4 (2.61), V14 (2.29), V12 (1.76), V10 (1.34), V11 (1.19)"
+}

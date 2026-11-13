@@ -78,6 +78,10 @@ The producer needs `kinesis:PutRecord` on that stream. Do not put AWS keys in th
 
 Model inference uses only Python's standard library; Lambda's managed Python runtime supplies boto3 for DynamoDB. Training packages in `requirements.txt` are **not** needed in the Lambda ZIP. `models/model.joblib` is generated locally for sklearn inspection, while the portable JSON is the deployment artifact.
 
+## External pretrained reference artifacts
+
+Two licensed third-party models (SMOTE + Random Forest and XGBoost) are archived in [models/pretrained](models/pretrained/README.md), with pinned revisions, original licenses, and SHA-256 verification. Their upstream metrics are not our evaluation results. They have not been deserialized, integrated, or deployed, and the existing CloudGuard model remains the default.
+
 ## References
 
 We independently implement standard sklearn baselines and retrain them on this project's own split; no third-party trained pickle/joblib is loaded.

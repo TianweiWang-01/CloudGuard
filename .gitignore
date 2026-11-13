@@ -227,3 +227,6 @@ data/processed/*
 
 # Local deployment tools
 .tools/
+
+# Explicitly version licensed external reference artifacts
+!models/pretrained/**/*.joblib

@@ -1,0 +1,79 @@
+{
+  "purpose": "External educational reference artifacts; not selected or evaluated by CloudGuard.",
+  "models": [
+    {
+      "directory": "shalev396_smote_rf",
+      "repository": "shalev396/credit-card-fraud",
+      "revision": "e1a08355da1528282d16ae8bc306edee5dd23232",
+      "url": "https://huggingface.co/shalev396/credit-card-fraud",
+      "license": "MIT",
+      "status": "Downloaded and checksum-verified only; not deserialized or evaluated.",
+      "files": [
+        {
+          "upstream_path": "LICENSE",
+          "local_path": "LICENSE",
+          "sha256": "4f981de7b3e6fa60f33796a05441986327dd0cc186f31e1e3ea4c9f69f773fac",
+          "size": 1073
+        },
+        {
+          "upstream_path": "metrics.json",
+          "local_path": "metrics.json",
+          "sha256": "012d88bfdfb905fa8a73e5e346c3643d2daca096673f518fceb7594ceb56c17a",
+          "size": 3932
+        },
+        {
+          "upstream_path": "config.json",
+          "local_path": "config.json",
+          "sha256": "ecc90f4a9334d7dcd9326f1f624b7232ca4ab3e1c2dd33607efa72678070d113",
+          "size": 1506
+        },
+        {
+          "upstream_path": "model.joblib",
+          "local_path": "model.joblib",
+          "sha256": "947d64f878fd9b2a8754898cedc7ee6ac2c826011325f4ddb2caddf38482b226",
+          "size": 3199200
+        },
+        {
+          "upstream_path": "scaler.joblib",
+          "local_path": "scaler.joblib",
+          "sha256": "761bf8c571e4ed1eff4af1bda27adf98e0282689a0ebf50a24af9eca9e3743ef",
+          "size": 807
+        }
+      ]
+    },
+    {
+      "directory": "careerbytecode_xgboost",
+      "repository": "careerbytecode/mlops-ref-finance-fraud",
+      "revision": "77be2b8306bcf956d2aa66584a10fdb66adcf8d8",
+      "url": "https://huggingface.co/careerbytecode/mlops-ref-finance-fraud",
+      "license": "MIT",
+      "status": "Downloaded and checksum-verified only; not deserialized or evaluated.",
+      "files": [
+        {
+          "upstream_path": "LICENSE",
+          "local_path": "LICENSE",
+          "sha256": "628940576e79e82a2ce813991b44324c15ec20e0511711dc3c9c0c4786dd6e4b",
+          "size": 748
+        },
+        {
+          "upstream_path": "metrics.json",
+          "local_path": "metrics.json",
+          "sha256": "eba8c3711e54c92379e7977dedad6b367a68ca36d0041deae854afadc6813fc4",
+          "size": 440
+        },
+        {
+          "upstream_path": "training_config.json",
+          "local_path": "training_config.json",
+          "sha256": "15d1b5903817a00cd5d0c05bdb6177315003236a7ca40057a7db705e595e9650",
+          "size": 1532
+        },
+        {
+          "upstream_path": "model/pipeline.joblib",
+          "local_path": "pipeline.joblib",
+          "sha256": "7cc6a48b2ea465edc21b416424a6ca2c1d6c44ea6be3a8f24b015259ef24f6ac",
+          "size": 491086
+        }
+      ]
+    }
+  ]
+}
