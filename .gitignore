@@ -224,3 +224,6 @@ data/raw/*
 data/processed/*
 *.joblib
 .DS_Store
+
+# Local deployment tools
+.tools/

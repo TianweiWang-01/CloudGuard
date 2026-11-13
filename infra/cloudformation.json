@@ -1,0 +1,213 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CloudGuard coursework: Kinesis to Lambda fraud inference to DynamoDB",
+  "Resources": {
+    "Transactions": {
+      "Type": "AWS::Kinesis::Stream",
+      "Properties": {
+        "ShardCount": 1,
+        "RetentionPeriodHours": 24,
+        "StreamModeDetails": {
+          "StreamMode": "PROVISIONED"
+        }
+      }
+    },
+    "Results": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "transaction_id",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "transaction_id",
+            "KeyType": "HASH"
+          }
+        ]
+      }
+    },
+    "Failures": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "MessageRetentionPeriod": 345600
+      }
+    },
+    "Logs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}-inference"
+        },
+        "RetentionInDays": 7
+      }
+    },
+    "ExecutionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "CloudGuardRuntime",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kinesis:DescribeStream",
+                    "kinesis:DescribeStreamSummary",
+                    "kinesis:GetRecords",
+                    "kinesis:GetShardIterator",
+                    "kinesis:ListShards"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Transactions",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "dynamodb:PutItem",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Results",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "sqs:SendMessage",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Failures",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Logs",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Inference": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "${AWS::StackName}-inference"
+        },
+        "Runtime": "python3.13",
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "ExecutionRole",
+            "Arn"
+          ]
+        },
+        "MemorySize": 256,
+        "Timeout": 30,
+        "Environment": {
+          "Variables": {
+            "TABLE_NAME": {
+              "Ref": "Results"
+            }
+          }
+        },
+        "Code": {
+          "ZipFile": "MODEL_JSON = '{\"type\":\"logistic_regression\",\"features\":[\"V1\",\"V2\",\"V3\",\"V4\",\"V5\",\"V6\",\"V7\",\"V8\",\"V9\",\"V10\",\"V11\",\"V12\",\"V13\",\"V14\",\"V15\",\"V16\",\"V17\",\"V18\",\"V19\",\"V20\",\"V21\",\"V22\",\"V23\",\"V24\",\"V25\",\"V26\",\"V27\",\"V28\",\"Amount\"],\"threshold\":0.9999917078229088,\"model_version\":\"ulb-v1\",\"mean\":[-0.16324750498330654,0.03633927975277999,0.4955041903322079,0.11465659294644158,-0.17397410390792645,0.057419210366468555,-0.07859415469687477,0.032341872447764264,0.016661860311129643,-0.031386218477814226,0.1928832346968679,-0.09809439267041481,0.0656664354242272,0.08356667734763838,0.13470455253955171,-0.005585804119768315,0.04255834813981001,-0.049117813037733916,-0.019893656972109906,0.031059185113371652,-0.028888483261803728,-0.08355056726856064,-0.022341042752568326,0.009060593875189154,0.09207911074589654,0.012957104337983427,0.004021148901463161,0.003026482821424119,87.44869509795282],\"scale\":[1.8364337815772207,1.6042897891772303,1.3703610159147988,1.370042617714921,1.3345009174824858,1.2951909950529157,1.1937507810477619,1.2060180893887937,1.1476547291881234,1.0784262875548762,1.044658162340432,1.1368730371114342,1.0485236834472405,0.9695163343649081,0.9499989520547402,0.8786184330811301,0.9028059027187602,0.8335809409668057,0.811711020287996,0.7242969949865475,0.7262619862916767,0.665614288006591,0.5826918632622867,0.5988060157095524,0.46556516458915215,0.49074088212488853,0.3827970532204628,0.3040476721102024,246.2580422502057],\"coef\":[0.7965332149019823,0.8391671043614766,0.5092557194294,1.1079991911471097,0.5519719969161677,-0.7575554764063138,-0.5286779447435148,-0.4747346623549441,-0.432449282717631,-0.6529743254907034,0.3753601475527321,-1.076477318858372,-0.4540916995156007,-1.0707388704935734,-0.04934717737290727,-0.5282398668266597,-0.41719647494677825,-0.05824202872974958,0.07895768234025619,-0.661288060626393,0.013983243322304136,0.5155798404346232,0.13178031715020577,-0.46463783993493124,0.17278748856359336,-0.11997053446828233,-0.059190934077807345,0.1058226930656109,1.6386703827073152],\"intercept\":-3.493136006504022}\\n'\n\"\"\"Dependency-free inference for trusted JSON models exported by scripts/train.py.\"\"\"\nimport json\nimport math\nfrom pathlib import Path\n\nDEFAULT_MODEL = None\n\nclass Predictor:\n    def __init__(self, path=DEFAULT_MODEL):\n        self.model = json.loads(MODEL_JSON)\n        self.features = self.model['features']\n\n    def predict(self, features):\n        if set(features) != set(self.features):\n            raise ValueError('Features must match model schema exactly; Class must not be included')\n        values = [float(features[name]) for name in self.features]\n        if not all(math.isfinite(value) for value in values):\n            raise ValueError('Features must be finite numbers')\n        model = self.model\n        if model['type'] == 'logistic_regression':\n            z = model['intercept'] + sum(\n                ((x - mean) / scale) * coef for x, mean, scale, coef in\n                zip(values, model['mean'], model['scale'], model['coef']))\n            score = 1 / (1 + math.exp(-z)) if z >= 0 else math.exp(z) / (1 + math.exp(z))\n        elif model['type'] == 'random_forest':\n            # sklearn's decision trees cast input features to float32.\n            import struct\n            values = [struct.unpack('f', struct.pack('f', x))[0] for x in values]\n            total = 0.0\n            for tree in model['trees']:\n                node = 0\n                while tree['left'][node] != -1:\n                    node = (tree['left'][node] if values[tree['feature'][node]] <= tree['threshold'][node]\n                            else tree['right'][node])\n                total += tree['probability'][node]\n            score = total / len(model['trees'])\n        else:\n            raise ValueError('Unsupported model type')\n        return {'score': score, 'prediction': int(score >= model['threshold']),\n                'model_version': model['model_version']}\n\n\"\"\"Kinesis trigger; enable ReportBatchItemFailures on the event source mapping.\"\"\"\nimport base64\nfrom decimal import Decimal\nimport json\nimport logging\nimport os\nfrom datetime import datetime, timezone\nfrom functools import lru_cache\n\n\n\nlog = logging.getLogger(__name__)\nlog.setLevel(logging.INFO)\n\n@lru_cache(maxsize=1)\ndef predictor():\n    return Predictor()\n\n@lru_cache(maxsize=1)\ndef table():\n    import boto3  # Provided by the managed Lambda Python runtime.\n    return boto3.resource('dynamodb').Table(os.environ['TABLE_NAME'])\n\ndef handler(event, context):\n    failures = []\n    for record in event.get('Records', []):\n        sequence = record['kinesis']['sequenceNumber']\n        try:\n            payload = json.loads(base64.b64decode(record['kinesis']['data'], validate=True))\n            transaction_id = payload['transaction_id']\n            if not isinstance(transaction_id, str) or not transaction_id.strip() or len(transaction_id) > 128:\n                raise ValueError('Invalid transaction_id')\n            result = predictor().predict(payload['features'])\n            item = dict(transaction_id=transaction_id, **result,\n                processed_at=datetime.now(timezone.utc).isoformat(), sent_at=payload.get('sent_at'))\n            # Repeated deliveries overwrite the same key, rather than adding duplicate rows.\n            if os.environ.get('TABLE_NAME'):\n                table().put_item(Item=json.loads(json.dumps(item), parse_float=Decimal))\n            else:\n                log.info('prediction=%s', json.dumps(item))\n        except Exception:\n            log.exception('Record failed: sequence=%s', sequence)\n            failures.append({'itemIdentifier': sequence})\n    return {'batchItemFailures': failures}\n"
+        }
+      }
+    },
+    "StreamMapping": {
+      "Type": "AWS::Lambda::EventSourceMapping",
+      "Properties": {
+        "EventSourceArn": {
+          "Fn::GetAtt": [
+            "Transactions",
+            "Arn"
+          ]
+        },
+        "FunctionName": {
+          "Ref": "Inference"
+        },
+        "StartingPosition": "TRIM_HORIZON",
+        "BatchSize": 10,
+        "MaximumBatchingWindowInSeconds": 1,
+        "MaximumRetryAttempts": 3,
+        "MaximumRecordAgeInSeconds": 3600,
+        "BisectBatchOnFunctionError": true,
+        "FunctionResponseTypes": [
+          "ReportBatchItemFailures"
+        ],
+        "DestinationConfig": {
+          "OnFailure": {
+            "Destination": {
+              "Fn::GetAtt": [
+                "Failures",
+                "Arn"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "StreamName": {
+      "Value": {
+        "Ref": "Transactions"
+      }
+    },
+    "TableName": {
+      "Value": {
+        "Ref": "Results"
+      }
+    },
+    "FunctionName": {
+      "Value": {
+        "Ref": "Inference"
+      }
+    },
+    "FailureQueueUrl": {
+      "Value": {
+        "Ref": "Failures"
+      }
+    },
+    "LogGroupName": {
+      "Value": {
+        "Ref": "Logs"
+      }
+    }
+  }
+}

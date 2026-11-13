@@ -56,6 +56,8 @@ Source and SHA-256 are recorded in [reports/data_source.json](reports/data_sourc
 
 ## Kinesis / Lambda setup
 
+For automated personal-account deployment, see [infra/README.md](infra/README.md). The generated CloudFormation template embeds the trained model and creates the stream, function, results table, execution role, logs, and failure destination.
+
 Keep resources in the same region. Follow the [official Kinesis/Lambda tutorial](https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis-example.html).
 
 1. Create a Kinesis **Data Stream** and a DynamoDB table whose partition key is `transaction_id` (String).
