@@ -10,6 +10,8 @@ python3 scripts/build_infrastructure.py
 
 ## Personal AWS account
 
+Kinesis Data Streams requires access to the service. New AWS Free account plans may block it even when promotional credits remain; check the account plan before deployment. Upgrading a billing plan requires the account owner's explicit decision. See [AWS service availability by plan](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html).
+
 Install AWS CLI v2 and sign in using the browser. No long-lived access keys are required:
 
 ```bash
@@ -22,7 +24,9 @@ aws cloudformation describe-stacks --stack-name cloudguard-demo --query 'Stacks[
 
 Use an account authorized to create these resources and an IAM role. The region above is an example; use the deployment region consistently. AWS browser sign-in and IAM prerequisites are documented in the [CLI login guide](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html).
 
-For a first smoke test, use the output `StreamName` with `scripts/replay.py`. The producer's SDK must use the authenticated profile. If the installed boto3 version does not support console-login sessions, configure the credential-process bridge documented in the CLI login guide rather than copying credentials into the repository. Verify that the corresponding `transaction_id` reaches the output DynamoDB table.
+For an automated 20-transaction functional smoke test after deployment, run `python3 scripts/verify_deployment.py --profile cloudguard --region us-east-1`. It sends an explicitly curated held-out sample, checks persisted scores and labels against local inference, and writes `reports/cloud_smoke.json` only after success. It is not a representative model evaluation or throughput benchmark. This verification uses the authenticated AWS CLI and needs no SDK credential bridge.
+
+For a manual smoke test, use the output `StreamName` with `scripts/replay.py`. The producer's SDK must use the authenticated profile. If the installed boto3 version does not support console-login sessions, configure the credential-process bridge documented in the CLI login guide rather than copying credentials into the repository. Verify that the corresponding `transaction_id` reaches the output DynamoDB table.
 
 ## Costs and cleanup
 
