@@ -217,7 +217,20 @@ marimo/_lsp/
 __marimo__/
 
 # Streamlit
-.streamlit/secrets.toml
+**/.streamlit/secrets.toml
+
+# Local credentials and environment overrides
+.aws/
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Local project notes, presentation materials, and earlier reference documents
+/CloudGuard 项目实施流程（Kinesis + Lambda）.md
+/cloudguard_finalproject_update.pptx
+/f6ec39687426fa00d2833e32b6c9462e.mp4
+/before/
 
 # Downloaded transactions and local artifacts
 data/raw/*
@@ -230,3 +243,28 @@ data/processed/*
 
 # Explicitly version licensed external reference artifacts
 !models/pretrained/**/*.joblib
+
+# Claude Code personal overrides (contains no secrets, but is machine-specific)
+.claude/settings.local.json
+
+# ---------------------------------------------------------------------------
+# CloudGuard: local-only artefacts
+# ---------------------------------------------------------------------------
+
+# Extra virtualenvs (the dashboard README suggests a separate one)
+.venv-*/
+
+# Partial downloads left behind by an interrupted scripts/download_data.py
+*.part
+
+# Output of `aws cloudformation package` (rewritten template pointing at S3)
+infra/packaged.json
+
+# Lambda code backups pulled with `aws lambda get-function`
+cloudguard-lambda-backup*.zip
+
+# Never commit credentials or private keys, even accidentally
+*.pem
+*.key
+*.p12
+*.pfx

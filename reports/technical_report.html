@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CloudGuard Technical Report</title>
+<style>
+  @page { size: letter; margin: 0.9in 0.95in; }
+  :root {
+    --ink: #0b0b0b; --muted: #52514e; --rule: #d9d8d4;
+    --blue: #2a78d6; --orange: #eb6834;
+  }
+  html { font-size: 10.5pt; }
+  body {
+    font-family: "Charter", "Georgia", "Times New Roman", serif;
+    color: var(--ink); line-height: 1.45; margin: 0; hyphens: auto;
+  }
+  h1, h2, h3 { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.25; }
+  h1 { font-size: 20pt; margin: 0 0 .3em; }
+  h2 { font-size: 12pt; margin: 1.5em 0 .4em; border-bottom: 1px solid var(--rule); padding-bottom: .2em; }
+  h3 { font-size: 10.5pt; margin: 1.1em 0 .3em; }
+  p { margin: 0 0 .62em; text-align: justify; }
+  code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .86em; }
+  pre {
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8pt; line-height: 1.4;
+    background: #f6f6f4; border-left: 2px solid var(--rule); padding: .55em .7em;
+    margin: .5em 0 .8em; overflow-wrap: anywhere; white-space: pre-wrap;
+  }
+  table { border-collapse: collapse; width: 100%; margin: .4em 0 .9em; font-size: 9pt; }
+  th, td { padding: .28em .5em; text-align: left; border-bottom: .5px solid var(--rule); }
+  th { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 600;
+       border-bottom: 1px solid var(--muted); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  figure { margin: .8em 0 1em; page-break-inside: avoid; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: .35em;
+               font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .title-page { height: 8.4in; display: flex; flex-direction: column; justify-content: center;
+                page-break-after: always; text-align: center; }
+  .title-page .sub { font-size: 13pt; color: var(--muted); margin: .2em 0 2.2em;
+                     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .authors { font-size: 11pt; margin: 0 0 .4em; }
+  .authors span { display: inline-block; margin: 0 .7em; }
+  .meta { font-size: 9.5pt; color: var(--muted); margin-top: 2.4em; line-height: 1.8; }
+  .note { font-size: 9pt; color: var(--muted); border-left: 2px solid var(--orange);
+          padding: .4em .7em; margin: .6em 0 .9em; }
+  ol.refs { font-size: 9pt; padding-left: 1.2em; }
+  ol.refs li { margin-bottom: .3em; }
+  ul { margin: .2em 0 .7em; padding-left: 1.15em; }
+  li { margin-bottom: .22em; }
+  .avoid { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<div class="title-page">
+  <h1>CloudGuard</h1>
+  <div class="sub">Near-real-time transaction fraud detection<br>with Amazon Kinesis Data Streams and AWS Lambda</div>
+  <div class="authors">
+    <span>Lian Lian</span><span>Tianwei Wang</span><span>Howard Hsu</span><span>Ezra Lin</span>
+  </div>
+  <div class="meta">
+    CSE 4207 &mdash; Cloud Computing with Big Data Applications<br>
+    Final Project Technical Report<br>
+    December 2026
+  </div>
+</div>
+
+<h2>1. Introduction and Problem Statement</h2>
+
+<p>Card payment networks screen transactions as they arrive. Screening is a streaming problem
+before it is a machine-learning problem: transactions arrive continuously, arrival rates vary, and
+a burst that outruns the consumer delays every decision behind it. The interesting question for a
+cloud course is therefore not only whether a classifier is accurate, but where time goes once that
+classifier is embedded in a managed event-driven pipeline, and what happens to latency when the
+input rate exceeds what the pipeline can absorb.</p>
+
+<p>CloudGuard is a prototype that answers those questions end to end. A producer replays the
+held-out portion of the public ULB credit-card dataset into an Amazon Kinesis data stream; an AWS
+Lambda function consumes the stream in batches, scores each transaction with a model trained
+offline, and writes the decision to Amazon DynamoDB; a local dashboard reads the results table and
+surfaces flagged transactions. We measure detection quality offline, and we measure throughput,
+per-stage latency, saturation behaviour and failure handling on the deployed system.</p>
+
+<p class="note"><strong>Scope statement.</strong> The stream replays two days of anonymised
+historical transactions that the model never saw during training. It is not live traffic, and
+arrival timing is produced by our replay tool. Results characterise this system under this
+configuration; they are not production performance claims.</p>
+
+<h2>2. Background and Related Technology</h2>
+
+<p><strong>Amazon Kinesis Data Streams</strong> is a managed, partitioned, append-only log.
+A record's partition key selects its shard, and records within a shard are delivered in order. We
+use one provisioned shard with 24-hour retention. That ordering guarantee drives our results: a
+single slow consumer invocation delays everything behind it on the shard.</p>
+
+<p><strong>AWS Lambda</strong> consumes the stream through an <em>event source mapping</em>, a
+managed poller that batches records and invokes the function. The mapping owns the knobs we treat
+as experimental variables &mdash; batch size, batching window, retry attempts, parallelization
+factor and an on-failure destination. We enable <code>ReportBatchItemFailures</code>, which lets
+the function report individual failed records so the rest of the batch is not reprocessed [1].
+<strong>Amazon DynamoDB</strong> stores results keyed by <code>transaction_id</code>, so a
+redelivered record overwrites its own item instead of creating a duplicate row (Section 5.4).</p>
+
+<p>Our proposal targeted Apache Kafka on Amazon EC2; we moved to Kinesis on the instructor's
+direction. The substitution preserves most of the stated learning goals &mdash; shards play the
+role of partitions, and the event-source-mapping, retry and scaling behaviour is if anything richer
+on the Lambda integration. It gave up the self-managed-broker and VPC-networking experience a
+Kafka-on-EC2 deployment would have required.</p>
+
+<h2>3. System Architecture and Design</h2>
+
+<figure>
+  <img src="figures/fig0_architecture.png" alt="CloudGuard architecture">
+  <figcaption><strong>Figure 1.</strong> Data flow. The model is trained offline and embedded in
+  the deployment package; no training dependency is installed in the function.</figcaption>
+</figure>
+
+<p>The producer reads a CSV of held-out transactions and emits one JSON record per transaction,
+using the transaction identifier as the Kinesis partition key. The payload carries only the 29
+model inputs plus identifiers and a send timestamp. <strong>Ground-truth labels are never placed in
+the payload</strong>; evaluation joins predictions back to labels offline through
+<code>source_id</code>.</p>
+
+<pre>{"transaction_id": "e1-baseline-r1-000042",   // unique per run, DynamoDB partition key
+ "run_id":         "e1-baseline-r1",          // experiment grouping
+ "source_id":      "ulb-test-229712",         // row in the held-out set, for offline label join
+ "features":       {"V1": ..., "V28": ..., "Amount": ...},   // all 29, finite
+ "sent_at":        "2026-12-01T06:49:52.724925+00:00"}</pre>
+
+<p>The function validates the identifier and the feature set, scores the transaction, and writes an
+item containing the score, the binary decision, the model version, and a set of stage timestamps
+used for the measurements in Section 5. Malformed records are rejected per record and reported
+through <code>batchItemFailures</code>; after the configured retries the mapping forwards the batch
+metadata to an SQS queue.</p>
+
+<h2>4. Implementation Details</h2>
+
+<h3>4.1 Offline model</h3>
+
+<p>The dataset is the ULB/Worldline credit-card set &mdash; 284,807 transactions, 492 fraudulent
+&mdash; obtained from the mirror used by the TensorFlow imbalanced-data tutorial [2] and recorded
+with its SHA-256. <code>V1</code>&ndash;<code>V28</code> are already PCA-anonymised and are used
+with <code>Amount</code>; <code>Time</code> only orders the data. We removed 1,081 exact duplicate
+rows before splitting so identical records cannot straddle splits, then split chronologically
+60/20/20, keeping equal timestamps on a boundary in the same part. We trained two baselines from
+the ULB fraud-detection handbook [3]: a class-weighted logistic regression on standardised features
+and a random forest on raw features. <strong>The model was selected on validation average
+precision, and its threshold on validation F1, before the test set was touched.</strong> No SMOTE,
+no test-set threshold tuning, no reselection after seeing test results.</p>
+
+<table class="avoid">
+  <tr><th>Split</th><th class="n">Transactions</th><th class="n">Frauds</th>
+      <th>Model</th><th class="n">Val AP</th><th class="n">Val F1</th></tr>
+  <tr><td>Train</td><td class="n">170,235</td><td class="n">342</td>
+      <td>Logistic regression <em>(selected)</em></td><td class="n">0.7727</td><td class="n">0.800</td></tr>
+  <tr><td>Validation</td><td class="n">56,745</td><td class="n">57</td>
+      <td>Random forest</td><td class="n">0.7615</td><td class="n">0.843</td></tr>
+  <tr><td>Test</td><td class="n">56,746</td><td class="n">74</td>
+      <td colspan="3"></td></tr>
+</table>
+
+<p>Logistic regression was selected because its validation AP was higher, even though the random
+forest reached a higher validation F1 at its own threshold. The frozen model was then evaluated
+once on the held-out test set: <strong>precision 94.23 %, recall 66.22 %, F1 0.778, average
+precision 0.747, ROC-AUC 0.982</strong>. It detected 49 of 74 frauds, missed 25, and raised 3 false
+alarms out of 56,672 legitimate transactions.</p>
+
+<p class="note"><strong>How to read these numbers.</strong> The model misses roughly a third of
+frauds. Its outputs are weighted-model scores, not calibrated probabilities: the selected threshold
+of 0.999992 reflects the score distribution, not 99.999 % confidence. A trivial always-legitimate
+classifier would reach 99.87 % accuracy on this set, which is why accuracy is not reported.</p>
+
+<h3>4.2 Dependency-free inference</h3>
+
+<p>The trained model is exported to a JSON file holding the feature order, the fitted scaler
+parameters, the coefficients and the threshold. Inference re-implements the scoring path using only
+the Python standard library, so the deployment package contains no numpy or scikit-learn and is
+3,906 bytes in total. The training script verifies this export by scoring <strong>all 56,746
+held-out rows</strong> through both scikit-learn and the JSON path and asserting that the
+probabilities agree to 1e&minus;12 and the labels agree exactly.</p>
+
+<h3>4.3 Deployment</h3>
+
+<p>The stream, function, table and execution role were created by hand in the AWS console in
+<code>us-east-2</code>; function code is uploaded as a ZIP. The repository also contains a
+self-contained CloudFormation template that provisions the same topology, but
+<strong>that template has not been deployed to a live account</strong>, so the configuration
+reported here is read back from the running resources rather than from the template.</p>
+
+<table class="avoid">
+  <tr><th>Component</th><th>Configuration</th></tr>
+  <tr><td>Kinesis</td><td>provisioned, 1 shard, 24 h retention</td></tr>
+  <tr><td>Lambda</td><td>python3.12, 128 MB, 30 s timeout</td></tr>
+  <tr><td>Event source mapping</td><td>batch size 10, batching window 0 s, 2 retries, bisect off,
+      parallelization 1, <code>TRIM_HORIZON</code>, <code>ReportBatchItemFailures</code></td></tr>
+  <tr><td>Failure destination</td><td>SQS queue, 4-day retention</td></tr>
+  <tr><td>DynamoDB</td><td>on-demand, partition key <code>transaction_id</code></td></tr>
+</table>
+
+<h3>4.4 Measurement instrumentation</h3>
+
+<p>Timing a managed pipeline requires care about <em>which</em> clock reports <em>what</em>. The
+function records the Kinesis arrival timestamp, batch entry, and the intervals around inference and
+around the DynamoDB write. Write completion is knowable only after <code>put_item</code> returns,
+so it is emitted to CloudWatch Logs as a structured line rather than stored in the item &mdash;
+a second write to record it would have perturbed the quantity being measured. Our primary measure,
+<strong>in-cloud latency</strong>, is write completion minus Kinesis arrival, which is free of
+producer clock skew. The stored <code>processed_at</code> attribute is written <em>before</em> the
+write returns and must not be used as a latency figure.</p>
+
+<h3>4.5 Reproduction</h3>
+
+<pre>python3.12 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -r requirements.txt
+python scripts/download_data.py          # fetch + verify SHA-256
+python scripts/train.py                  # split, train, select, export model.json, write metrics
+python scripts/package_lambda.py         # build the 3.9 KB deployment ZIP
+python scripts/verify_deployment.py --stream STREAM --table TABLE --function FN   # smoke test
+python scripts/replay.py --csv data/processed/test.csv --stream STREAM --region us-east-2 \
+       --limit 3000 --rate 10 --batch-size 10 --run-id e1-baseline-r1
+python scripts/collect_run.py --run-id e1-baseline-r1    # join logs + table, emit percentiles
+python scripts/make_figures.py</pre>
+
+<h2>5. Evaluation</h2>
+
+<p>Each configuration below replays 3,000 held-out transactions at their natural class prevalence,
+one run per configuration. Every record was persisted in every run and no producer send failed.</p>
+
+<h3>5.1 Saturation</h3>
+
+<figure>
+  <img src="figures/fig1_saturation.png" alt="Throughput saturation and latency growth">
+  <figcaption><strong>Figure 2.</strong> Processed throughput against offered load, and median
+  in-cloud latency at each load. Throughput plateaus; latency does not.</figcaption>
+</figure>
+
+<p>At 10 records per second the pipeline keeps up: 10.06 processed against 10.03 offered, with a
+median in-cloud latency of 1.02 s. At 50 and 100 records per second it processes 23.37 and 23.50
+records per second &mdash; <strong>a flat ceiling</strong>. Past saturation the arrival rate only
+determines how fast the backlog grows, and median latency rises to 35.4 s and 49.7 s while
+throughput does not move.</p>
+
+<h3>5.2 Where the time goes</h3>
+
+<figure>
+  <img src="figures/fig2_stage_breakdown.png" alt="Per-record stage breakdown, log scale">
+  <figcaption><strong>Figure 3.</strong> Median per-stage time per record, logarithmic axis.</figcaption>
+</figure>
+
+<p>Model inference takes 0.038 ms at the median. The DynamoDB write takes 39.7 ms, and measured
+wall-clock time per record is 42.5 ms. <strong>The serial write accounts for about 93 % of
+per-record time and inference for about 0.09 %.</strong> The ceiling follows directly: one write at
+39.7 ms predicts 25.2 records per second, and we measured 23.5, the difference being per-invocation
+overhead. The bottleneck is the handler's record-by-record write, not the model.</p>
+
+<h3>5.3 Batch size does not move the ceiling</h3>
+
+<figure>
+  <img src="figures/fig3_batch_size.png" alt="Batch size against throughput and timeout headroom">
+  <figcaption><strong>Figure 4.</strong> Batch size varied at a saturating 100 records per second.</figcaption>
+</figure>
+
+<p>Raising the batch size fifty-fold moved throughput only between 21.2 and 25.1 records per
+second, and per-record time stayed between 39.8 and 44.6 ms. This is what Section 5.2 predicts:
+batching changes how the same serial work is grouped, not how fast it is done. Latency did not
+improve either, because at saturation a record waits for every earlier record in its batch.
+Meanwhile the timeout margin collapses &mdash; a batch of 500 occupies 19.9 s of a 30 s timeout, so
+at roughly 42 ms per record the timeout is reached near 700 records and the Kinesis maximum of
+10,000 is unusable with this handler. No invocation timed out in these runs.</p>
+
+<h3>5.4 Cold starts, ordering, and duplicate delivery</h3>
+
+<figure>
+  <img src="figures/fig4_cold_start_backlog.png" alt="Cold-start backlog drain at 10 records per second">
+  <figcaption><strong>Figure 5.</strong> Per-record in-cloud latency through the 10 records per
+  second run, in send order.</figcaption>
+</figure>
+
+<p>The p99 of 6.75 s at 10 records per second is one identifiable event, not noise. A single cold
+start paid about 7.0 s for its first DynamoDB write, because the boto3 import and client
+construction are lazy and land on the first write in a new execution environment; steady-state
+writes are 39.7 ms, a factor of 175. Because one shard is processed in order, that invocation
+created a backlog which drained monotonically over about 13 batches. CloudWatch
+<code>IteratorAge</code> corroborates this independently: a 7,331 ms maximum in the affected minute
+against a steady average near 785 ms, which matches our measured arrival-to-batch-start median of
+794 ms. Excluding those 118 records the run is flat: p50 1.009 s, p95 1.216 s, maximum 1.977 s.</p>
+
+<p>The batch-size-100 run produced <strong>3,020 write log entries for 3,000 unique
+transactions</strong>: 20 records were delivered more than once. Because the transaction identifier
+is the partition key, the repeats overwrote their own items and the table still held exactly 3,000
+rows. This demonstrates at-least-once delivery handled idempotently; it is not exactly-once
+processing, and a repeated record's stored completion timestamp is the one from its last
+delivery.</p>
+
+<h3>5.5 Failure handling</h3>
+
+<p>We injected a record whose feature map was deliberately incomplete, followed by 20 valid
+records. The malformed record was rejected per record, never reached the table, and after the
+configured retries its batch metadata arrived in the SQS destination with
+<code>condition: RetryAttemptsExhausted</code> and <code>approximateInvokeCount: 3</code> &mdash;
+one initial invocation plus two retries. All 20 following records were processed and persisted, so
+the shard was not blocked.</p>
+
+<h2>6. Challenges and Lessons Learned</h2>
+
+<p><strong>The measurement was harder than the pipeline.</strong> Our first instinct was to store
+a completion timestamp in the result item, which is impossible: a write cannot record when it
+finished. Separating a stored <code>processed_at</code> from a logged <code>write_done_at</code>
+made every later number trustworthy. Likewise, a producer-clock end-to-end figure mixes in client
+skew, so arrival-to-write is our primary measure.</p>
+
+<p><strong>Lazy initialisation moved cost into the worst possible place.</strong> Caching the
+DynamoDB resource behind a memoised accessor looked like good practice, but it pushed a 7-second
+import and client construction into the first <em>write</em> rather than into function
+initialisation, where Lambda would have reported it as init duration and where it would not have
+sat inside a batch holding up a shard.</p>
+
+<p><strong>A plateau is more informative than a number.</strong> Testing only at 10 records per
+second would have shown a healthy one-second latency and taught us nothing. The experiment that
+mattered was pushing past capacity, watching throughput refuse to move while latency grew, and then
+explaining the plateau arithmetically from a single measured stage. Relatedly, the model was never
+the bottleneck: inference contributes under a tenth of a percent of per-record time, so for this
+workload the engineering questions dominate the choice of classifier by orders of magnitude.</p>
+
+<p><strong>Process lessons.</strong> Hand-created resources are quick but not reproducible &mdash;
+we wrote a CloudFormation template and never deployed it, so our repository cannot recreate the
+system we measured. We also found mid-project that two members had independently built replay
+tooling, because the environment was shared but the work was not announced.</p>
+
+<h2>7. Future Work</h2>
+
+<ul>
+  <li><strong>Raise the write ceiling.</strong> Replace per-record <code>put_item</code> with
+  <code>BatchWriteItem</code>, or raise the mapping's parallelization factor above 1. Section 5.2
+  predicts batched writes should move the ceiling roughly in proportion to the number of records
+  per request; this is the single highest-value change and is directly testable.</li>
+  <li><strong>Move initialisation out of the first write.</strong> Construct the DynamoDB client at
+  module scope so the cost is reported as init duration instead of appearing as a 7-second record.</li>
+  <li><strong>Deploy from the template and repeat the runs.</strong> Provisioning from
+  <code>infra/cloudformation.json</code> would make the measured system reproducible; three
+  independent repeats per configuration would firm up percentiles beyond p95.</li>
+  <li><strong>Scale out and compare reads.</strong> Vary shard count, and compare standard polling
+  against enhanced fan-out now that a baseline exists.</li>
+  <li><strong>Cost-sensitive thresholding.</strong> The current threshold maximises validation F1,
+  which assumes a false positive and a missed fraud cost the same. They do not.</li>
+</ul>
+
+<h2>8. Limitations</h2>
+
+<ul>
+  <li>The stream replays two days of historical held-out transactions and arrival timing is
+  generated by our tool, so these are not real arrival dynamics and say nothing about drift.</li>
+  <li>System results are properties of this handler at this configuration &mdash; one run per
+  configuration, 3,000 transactions each &mdash; not capacity limits of Kinesis, Lambda or
+  DynamoDB.</li>
+  <li>The 100-row demo CSV used for presentation is deliberately enriched with frauds and must not
+  be used to infer prevalence or precision; detection metrics come only from the full
+  natural-prevalence test set. Two third-party pretrained models archived in the repository were
+  never deserialised, evaluated or deployed, and their upstream metrics are not our results.</li>
+</ul>
+
+<h2>9. References</h2>
+
+<ol class="refs">
+  <li>Amazon Web Services. <em>Using AWS Lambda with Amazon Kinesis</em> and <em>Reporting batch
+  item failures</em>. AWS Lambda Developer Guide.
+  <span class="mono">docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html</span></li>
+  <li>TensorFlow. <em>Classification on imbalanced data</em>. Source of the dataset mirror and of
+  the separated validation/test methodology.
+  <span class="mono">tensorflow.org/tutorials/structured_data/imbalanced_data</span></li>
+  <li>Le Borgne, Y.-A., Siblini, W., Lebichot, B., Bontempi, G. <em>Reproducible Machine Learning
+  for Credit Card Fraud Detection &mdash; Practical Handbook</em>, Chapter 3: Baseline modelling.
+  Université Libre de Bruxelles.
+  <span class="mono">fraud-detection-handbook.github.io</span></li>
+  <li>Machine Learning Group, ULB. <em>Credit Card Fraud Detection</em> dataset.
+  <span class="mono">kaggle.com/datasets/mlg-ulb/creditcardfraud</span></li>
+  <li>scikit-learn developers. <em>LogisticRegression</em> and <em>RandomForestClassifier</em> API
+  documentation. <span class="mono">scikit-learn.org/stable</span></li>
+  <li>Amazon Web Services. <em>Amazon Kinesis Data Streams Developer Guide</em> and <em>Amazon
+  DynamoDB Developer Guide</em>. <span class="mono">docs.aws.amazon.com</span></li>
+</ol>
+
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "run_id": "e2-batch100-r1",
+  "csv": "data/processed/test.csv",
+  "stream": "CloudComputingFinalProject_fraud_detection",
+  "region": "us-east-2",
+  "started_at": "2026-12-01T07:11:42.625235+00:00",
+  "finished_at": "2026-12-01T07:12:12.196551+00:00",
+  "elapsed_seconds": 29.571,
+  "target_rate": 100.0,
+  "batch_size": 50,
+  "requested": 3000,
+  "sent": 3000,
+  "failed": 0,
+  "failed_ids": [],
+  "retried_records": 0,
+  "actual_tps": 101.45,
+  "note": "actual_tps is producer-side send throughput, not Lambda processing throughput"
+}

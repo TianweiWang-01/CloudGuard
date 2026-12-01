@@ -1,0 +1,99 @@
+{
+  "run_id": "smoke-1ee0a1e08705",
+  "label": "smoke self-test of the collector",
+  "region": "us-east-2",
+  "collected_at": "2026-12-01T06:49:45.175784+00:00",
+  "producer": {},
+  "persisted": 20,
+  "with_stage_logs": 20,
+  "model_flagged": 8,
+  "invocations": 4,
+  "observed_batch_sizes": {
+    "n": 4,
+    "min": 2,
+    "p50": 4,
+    "p95": 10,
+    "p99": 10,
+    "max": 10,
+    "mean": 5.0
+  },
+  "cold_start_invocations": 2,
+  "cold_start_records": 8,
+  "processing_span_seconds": 7.24,
+  "processed_throughput_rps": 2.763,
+  "latency": {
+    "in_cloud_seconds": {
+      "n": 20,
+      "min": 2.936,
+      "p50": 6.894,
+      "p95": 9.0024,
+      "p99": 9.0024,
+      "max": 9.0024,
+      "mean": 6.5473
+    },
+    "arrival_to_batch_seconds": {
+      "n": 20,
+      "min": 0.6246,
+      "p50": 3.659,
+      "p95": 7.189,
+      "p99": 7.189,
+      "max": 7.189,
+      "mean": 3.7368
+    },
+    "model_inference_ms": {
+      "n": 20,
+      "min": 0.036,
+      "p50": 0.039,
+      "p95": 19.106,
+      "p99": 19.106,
+      "max": 19.106,
+      "mean": 1.9653
+    },
+    "dynamodb_write_ms": {
+      "n": 20,
+      "min": 20.578,
+      "p50": 39.725,
+      "p95": 6921.361,
+      "p99": 6921.361,
+      "max": 6921.361,
+      "mean": 702.7635
+    },
+    "dynamodb_write_ms_steady": {
+      "n": 18,
+      "min": 20.578,
+      "p50": 39.716,
+      "p95": 59.776,
+      "p99": 59.776,
+      "max": 59.776,
+      "mean": 42.786
+    },
+    "first_write_per_cold_environment_ms": [
+      6363.8,
+      6921.4
+    ],
+    "send_to_arrival_seconds": {
+      "n": 20,
+      "min": 0.3575,
+      "p50": 0.4647,
+      "p95": 0.5994,
+      "p99": 0.5994,
+      "max": 0.5994,
+      "mean": 0.458
+    },
+    "end_to_end_seconds": {
+      "n": 20,
+      "min": 3.4192,
+      "p50": 7.4494,
+      "p95": 9.5854,
+      "p99": 9.5854,
+      "max": 9.5854,
+      "mean": 7.0053
+    }
+  },
+  "definitions": {
+    "in_cloud": "write_done_at minus Kinesis approximate arrival; primary comparison measure, free of producer clock skew",
+    "end_to_end": "write_done_at minus producer sent_at; includes client clock difference, reported as a proxy only",
+    "observed_batch_sizes": "records per Lambda invocation actually seen, which can be below the configured batch size",
+    "processed_throughput_rps": "records divided by the span of write completions, not a sustained-capacity measurement"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "poisontest",
+  "csv": "data/processed/demo_curated.csv",
+  "stream": "CloudComputingFinalProject_fraud_detection",
+  "region": "us-east-2",
+  "started_at": "2026-12-01T06:25:09.061921+00:00",
+  "finished_at": "2026-12-01T06:25:11.626009+00:00",
+  "elapsed_seconds": 2.564,
+  "target_rate": 4.0,
+  "batch_size": 10,
+  "requested": 20,
+  "sent": 20,
+  "failed": 0,
+  "failed_ids": [],
+  "retried_records": 0,
+  "actual_tps": 7.801,
+  "note": "actual_tps is producer-side send throughput, not Lambda processing throughput"
+}

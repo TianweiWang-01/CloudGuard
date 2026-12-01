@@ -1,0 +1,222 @@
+[
+ {
+  "transaction_id": "smoke-1ee0a1e08705-00",
+  "cold_start": true,
+  "request_id": "92433c45-6b6d-46a4-8d93-d0110614a32c",
+  "in_cloud": 9.00241,
+  "arrival_to_batch": 2.0806,
+  "prediction_ms": 0.293,
+  "write_ms": 6921.361,
+  "send_to_arrival": 0.583005,
+  "end_to_end": 9.585415
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-01",
+  "cold_start": true,
+  "request_id": "92433c45-6b6d-46a4-8d93-d0110614a32c",
+  "in_cloud": 8.596173,
+  "arrival_to_batch": 1.6146,
+  "prediction_ms": 0.043,
+  "write_ms": 59.403,
+  "send_to_arrival": 0.384737,
+  "end_to_end": 8.98091
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-02",
+  "cold_start": true,
+  "request_id": "92433c45-6b6d-46a4-8d93-d0110614a32c",
+  "in_cloud": 8.222054,
+  "arrival_to_batch": 1.1806,
+  "prediction_ms": 18.956,
+  "write_ms": 40.597,
+  "send_to_arrival": 0.37655,
+  "end_to_end": 8.598604
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-03",
+  "cold_start": true,
+  "request_id": "92433c45-6b6d-46a4-8d93-d0110614a32c",
+  "in_cloud": 7.706051,
+  "arrival_to_batch": 0.6246,
+  "prediction_ms": 0.037,
+  "write_ms": 39.725,
+  "send_to_arrival": 0.503145,
+  "end_to_end": 8.209196
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-04",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 7.229067,
+  "arrival_to_batch": 7.189008,
+  "prediction_ms": 0.044,
+  "write_ms": 39.917,
+  "send_to_arrival": 0.480333,
+  "end_to_end": 7.7094
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-05",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 6.82303,
+  "arrival_to_batch": 6.743008,
+  "prediction_ms": 0.066,
+  "write_ms": 39.662,
+  "send_to_arrival": 0.385886,
+  "end_to_end": 7.208916
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-06",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 6.394072,
+  "arrival_to_batch": 6.274008,
+  "prediction_ms": 0.036,
+  "write_ms": 39.772,
+  "send_to_arrival": 0.420276,
+  "end_to_end": 6.814348
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-07",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 5.910041,
+  "arrival_to_batch": 5.750008,
+  "prediction_ms": 0.038,
+  "write_ms": 39.683,
+  "send_to_arrival": 0.46466,
+  "end_to_end": 6.374701
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-08",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 5.296031,
+  "arrival_to_batch": 5.096008,
+  "prediction_ms": 0.037,
+  "write_ms": 39.711,
+  "send_to_arrival": 0.599415,
+  "end_to_end": 5.895446
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-09",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 4.911072,
+  "arrival_to_batch": 4.651008,
+  "prediction_ms": 0.036,
+  "write_ms": 59.776,
+  "send_to_arrival": 0.357522,
+  "end_to_end": 5.268594
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-10",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 4.476044,
+  "arrival_to_batch": 4.176008,
+  "prediction_ms": 0.039,
+  "write_ms": 39.674,
+  "send_to_arrival": 0.422441,
+  "end_to_end": 4.898485
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-11",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 3.999044,
+  "arrival_to_batch": 3.659008,
+  "prediction_ms": 0.038,
+  "write_ms": 39.716,
+  "send_to_arrival": 0.467118,
+  "end_to_end": 4.466162
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-12",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 3.437034,
+  "arrival_to_batch": 3.057008,
+  "prediction_ms": 0.037,
+  "write_ms": 39.694,
+  "send_to_arrival": 0.543797,
+  "end_to_end": 3.980831
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-13",
+  "cold_start": false,
+  "request_id": "f102cc5e-7451-4a52-b2be-2dcfe2c82f1d",
+  "in_cloud": 2.936021,
+  "arrival_to_batch": 2.496008,
+  "prediction_ms": 0.036,
+  "write_ms": 59.722,
+  "send_to_arrival": 0.483169,
+  "end_to_end": 3.41919
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-14",
+  "cold_start": true,
+  "request_id": "78b4ba68-25fe-4428-995a-b7ca771a3bcf",
+  "in_cloud": 8.868172,
+  "arrival_to_batch": 2.503949,
+  "prediction_ms": 0.3,
+  "write_ms": 6363.762,
+  "send_to_arrival": 0.376531,
+  "end_to_end": 9.244703
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-15",
+  "cold_start": true,
+  "request_id": "78b4ba68-25fe-4428-995a-b7ca771a3bcf",
+  "in_cloud": 8.426841,
+  "arrival_to_batch": 2.002949,
+  "prediction_ms": 0.045,
+  "write_ms": 59.281,
+  "send_to_arrival": 0.443887,
+  "end_to_end": 8.870728
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-16",
+  "cold_start": true,
+  "request_id": "78b4ba68-25fe-4428-995a-b7ca771a3bcf",
+  "in_cloud": 7.867713,
+  "arrival_to_batch": 1.403949,
+  "prediction_ms": 0.038,
+  "write_ms": 39.557,
+  "send_to_arrival": 0.546998,
+  "end_to_end": 8.414711
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-17",
+  "cold_start": true,
+  "request_id": "78b4ba68-25fe-4428-995a-b7ca771a3bcf",
+  "in_cloud": 7.458701,
+  "arrival_to_batch": 0.954949,
+  "prediction_ms": 0.038,
+  "write_ms": 39.71,
+  "send_to_arrival": 0.381684,
+  "end_to_end": 7.840385
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-18",
+  "cold_start": false,
+  "request_id": "eef109cb-a3d3-4d93-ae6b-206ce577c0dc",
+  "in_cloud": 6.894043,
+  "arrival_to_batch": 6.859925,
+  "prediction_ms": 0.043,
+  "write_ms": 33.97,
+  "send_to_arrival": 0.55531,
+  "end_to_end": 7.449353
+ },
+ {
+  "transaction_id": "smoke-1ee0a1e08705-19",
+  "cold_start": false,
+  "request_id": "eef109cb-a3d3-4d93-ae6b-206ce577c0dc",
+  "in_cloud": 6.493034,
+  "arrival_to_batch": 6.418925,
+  "prediction_ms": 19.106,
+  "write_ms": 20.578,
+  "send_to_arrival": 0.382569,
+  "end_to_end": 6.875603
+ }
+]

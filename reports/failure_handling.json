@@ -1,0 +1,55 @@
+{
+  "verified_at": "2026-12-01T06:26:00+00:00",
+  "region": "us-east-2",
+  "account": "<AWS_ACCOUNT_ID>",
+  "scope": "Poison-record isolation and failure destination, verified on the live Kinesis -> Lambda -> DynamoDB pipeline",
+  "configuration_under_test": {
+    "stream": "CloudComputingFinalProject_fraud_detection",
+    "function": "CloudComputingFinalProject_fraud_lambda",
+    "table": "CloudGuardFraudResults",
+    "failure_queue": "arn:aws:sqs:us-east-2:<AWS_ACCOUNT_ID>:cloudguard-failures",
+    "event_source_mapping": {
+      "uuid": "885f6eb2-5284-4752-bcfb-5ffadffb723c",
+      "batch_size": 10,
+      "batching_window_seconds": 0,
+      "maximum_retry_attempts": 2,
+      "bisect_batch_on_function_error": false,
+      "parallelization_factor": 1,
+      "starting_position": "TRIM_HORIZON",
+      "function_response_types": ["ReportBatchItemFailures"]
+    },
+    "lambda_code_version": "pre-observability handler (deployed 2026-11-15), model ulb-v1, sha256 8b23ad9b94882423355aee7f962e3b5f49da987ad3f6c042bef39a3d9121dfc7"
+  },
+  "poison_record": {
+    "transaction_id": "poison-test-001",
+    "defect": "features contains only Amount; the model schema requires all 29 features",
+    "sequence_number": "49680133898914374620954642741701763949961568754623053826",
+    "persisted_to_dynamodb": false,
+    "failure_destination_message": {
+      "condition": "RetryAttemptsExhausted",
+      "approximateInvokeCount": 3,
+      "batchSize": 1,
+      "shardId": "shardId-000000000000",
+      "timestamp": "2026-12-01T06:25:05.184Z"
+    }
+  },
+  "following_valid_records": {
+    "run_id": "poisontest",
+    "source": "data/processed/demo_curated.csv (curated demo, deliberately enriched)",
+    "sent": 20,
+    "send_failures": 0,
+    "persisted": 20,
+    "model_flagged": 1
+  },
+  "conclusions": [
+    "A malformed record is rejected per record via ReportBatchItemFailures and is never written to the results table.",
+    "approximateInvokeCount 3 equals one initial invocation plus the configured two retries; the shard was not blocked.",
+    "Failure metadata reaches the SQS destination, which confirms the Lambda execution role can write to it.",
+    "All 20 valid records sent after the poison record were processed and persisted."
+  ],
+  "limitations": [
+    "The destination message carries batch metadata only; it is not an archive of the transaction payload.",
+    "One poison record in one batch; this is not a fault-injection study.",
+    "The curated demo CSV is deliberately enriched and must not be used to infer fraud prevalence or precision."
+  ]
+}

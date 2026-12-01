@@ -1,0 +1,113 @@
+{
+  "run_id": "e4-load100-r1",
+  "label": "E4 load: 100 TPS target, 1 shard, 128 MB, batch 10, window 0",
+  "region": "us-east-2",
+  "collected_at": "2026-12-01T07:05:36.070833+00:00",
+  "producer": {
+    "run_id": "e4-load100-r1",
+    "csv": "data/processed/test.csv",
+    "stream": "CloudComputingFinalProject_fraud_detection",
+    "region": "us-east-2",
+    "started_at": "2026-12-01T07:03:17.184352+00:00",
+    "finished_at": "2026-12-01T07:03:46.800821+00:00",
+    "elapsed_seconds": 29.616,
+    "target_rate": 100.0,
+    "batch_size": 50,
+    "requested": 3000,
+    "sent": 3000,
+    "failed": 0,
+    "failed_ids": [],
+    "retried_records": 0,
+    "actual_tps": 101.296,
+    "note": "actual_tps is producer-side send throughput, not Lambda processing throughput"
+  },
+  "persisted": 3000,
+  "with_stage_logs": 3000,
+  "model_flagged": 4,
+  "invocations": 300,
+  "observed_batch_sizes": {
+    "n": 300,
+    "min": 10,
+    "p50": 10,
+    "p95": 10,
+    "p99": 10,
+    "max": 10,
+    "mean": 10.0
+  },
+  "cold_start_invocations": 0,
+  "cold_start_records": 0,
+  "processing_span_seconds": 127.642,
+  "processed_throughput_rps": 23.503,
+  "latency": {
+    "in_cloud_seconds": {
+      "n": 3000,
+      "min": 0.0893,
+      "p50": 49.6987,
+      "p95": 93.5164,
+      "p99": 97.3505,
+      "max": 98.5705,
+      "mean": 49.567
+    },
+    "arrival_to_batch_seconds": {
+      "n": 3000,
+      "min": 0.0289,
+      "p50": 49.508,
+      "p95": 93.3504,
+      "p99": 97.3211,
+      "max": 98.1608,
+      "mean": 49.3501
+    },
+    "model_inference_ms": {
+      "n": 3000,
+      "min": 0.031,
+      "p50": 0.038,
+      "p95": 0.046,
+      "p99": 0.069,
+      "max": 19.189,
+      "mean": 0.1562
+    },
+    "dynamodb_write_ms": {
+      "n": 3000,
+      "min": 4.841,
+      "p50": 39.727,
+      "p95": 59.736,
+      "p99": 59.795,
+      "max": 94.035,
+      "mean": 40.8232
+    },
+    "dynamodb_write_ms_steady": {
+      "n": 3000,
+      "min": 4.841,
+      "p50": 39.727,
+      "p95": 59.736,
+      "p99": 59.795,
+      "max": 94.035,
+      "mean": 40.8232
+    },
+    "first_write_per_cold_environment_ms": [],
+    "send_to_arrival_seconds": {
+      "n": 3000,
+      "min": 0.0326,
+      "p50": 0.0436,
+      "p95": 0.1198,
+      "p99": 0.4353,
+      "max": 0.4379,
+      "mean": 0.0642
+    },
+    "end_to_end_seconds": {
+      "n": 3000,
+      "min": 0.5251,
+      "p50": 49.739,
+      "p95": 93.5559,
+      "p99": 97.4448,
+      "max": 98.6635,
+      "mean": 49.6311
+    }
+  },
+  "definitions": {
+    "in_cloud": "write_done_at minus Kinesis approximate arrival; primary comparison measure, free of producer clock skew",
+    "end_to_end": "write_done_at minus producer sent_at; includes client clock difference, reported as a proxy only",
+    "observed_batch_sizes": "records per Lambda invocation actually seen, which can be below the configured batch size",
+    "processed_throughput_rps": "records divided by the span of write completions, not a sustained-capacity measurement"
+  }
+}

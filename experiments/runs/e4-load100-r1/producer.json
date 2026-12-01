@@ -1,0 +1,18 @@
+{
+  "run_id": "e4-load100-r1",
+  "csv": "data/processed/test.csv",
+  "stream": "CloudComputingFinalProject_fraud_detection",
+  "region": "us-east-2",
+  "started_at": "2026-12-01T07:03:17.184352+00:00",
+  "finished_at": "2026-12-01T07:03:46.800821+00:00",
+  "elapsed_seconds": 29.616,
+  "target_rate": 100.0,
+  "batch_size": 50,
+  "requested": 3000,
+  "sent": 3000,
+  "failed": 0,
+  "failed_ids": [],
+  "retried_records": 0,
+  "actual_tps": 101.296,
+  "note": "actual_tps is producer-side send throughput, not Lambda processing throughput"
+}

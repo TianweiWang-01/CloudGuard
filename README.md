@@ -1,94 +1,161 @@
 # CloudGuard
 
-CSE4207 Cloud Computing With Big Data Applications — credit-card fraud detection prototype.
+CSE4207 Cloud Computing With Big Data Applications — a near-real-time credit-card fraud
+detection prototype, and a measurement study of what a managed streaming pipeline actually
+costs once a classifier is embedded in it.
 
-**Architecture:** held-out ULB transaction replay → Kinesis Data Streams → Lambda inference → DynamoDB → dashboard (future work).
+```
+replay.py  →  Kinesis Data Stream  →  Lambda inference  →  DynamoDB  →  Streamlit dashboard
+(held-out       1 shard, 24 h          python3.12,          results        local, read-only
+ ULB test set)                         128 MB, batch 10        │
+                                            │                  └─ failed batches → SQS
+                                     JSON model, trained offline
+```
 
-## What is included
+**The stream replays held-out historical transactions, not live traffic.** Arrival timing is
+produced by the replay tool. Results characterise this system under this configuration; they are
+not production performance claims.
 
-- Download and validate the complete ULB dataset (284,807 rows, 492 frauds).
-- Train two established baselines: weighted Logistic Regression and Random Forest.
-- Remove exact duplicate rows, then split chronologically 60%/20%/20%, keeping equal timestamps together.
-- Select the model by **validation average precision (AP)**; choose its threshold by validation F1. Evaluate the frozen model once on the held-out test set.
-- Export `models/model.json` for dependency-free Python inference, with parity checks against sklearn.
-- Replay held-out transactions locally or send them to Kinesis. Never include `Class` in inference payloads.
-- Lambda handler with optional DynamoDB writes, stable transaction IDs, and partial batch failure responses.
-- Deployment ZIP builder, local tests, metrics, and presentation-ready evaluation chart.
+## Headline results
 
-**Not yet deployed:** no AWS resources have been created by these scripts. Real Kinesis → Lambda → DynamoDB integration and a dashboard still need to be completed in your AWS account.
+**Detection** (frozen model, held-out chronological test set, natural prevalence):
+precision 94.23 %, recall 66.22 %, F1 0.778, average precision 0.747, ROC-AUC 0.982 —
+49 of 74 frauds detected, 25 missed, 3 false alarms. See [reports/RESULTS.md](reports/RESULTS.md).
+
+**System** (3,000 transactions per configuration, one run each):
+
+| Measure | Value |
+|---|---|
+| Throughput ceiling | **23.5 records/s**, flat from 50 to 100 records/s offered |
+| In-cloud latency at 10 records/s | p50 1.02 s, p95 1.27 s |
+| Model inference | **0.038 ms** median — 0.09 % of per-record time |
+| DynamoDB write | 39.7 ms median — **93 %** of per-record time |
+| First write in a new execution environment | ~7.0 s (lazy boto3 import) |
+
+The bottleneck is the handler's record-by-record write, not the model. Full analysis with
+figures: [experiments/README.md](experiments/README.md) and
+[reports/CloudGuard_Technical_Report.pdf](reports/CloudGuard_Technical_Report.pdf).
 
 ## Quick start
 
-Use Python 3.13 and `curl` (macOS/Linux). Run from the repository root:
+Python 3.12+ and `curl`. Run from the repository root.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/download_data.py
-python scripts/train.py
-python scripts/replay.py --limit 5
+python scripts/download_data.py      # download + verify SHA-256
+python scripts/train.py              # split, train, select, export, parity-check
 python -m unittest discover -s tests -v
-python scripts/package_lambda.py
+python scripts/replay.py --limit 5   # local inference, no AWS
 ```
 
-**Pretrained model included:** `models/model.json` is committed. You do not need to retrain for each demo. The download/train commands reproduce the experiment and generate local replay CSVs. For a quick inference check without downloading data:
+`models/model.json` is committed, so a quick inference check needs no dataset:
 
 ```bash
 python -c 'import json; from cloudguard.inference import Predictor; print(Predictor().predict(json.load(open("models/example_transaction.json"))["features"]))'
 ```
 
-See [reports/metrics.json](reports/metrics.json) for actual results, splits, threshold, versions, and model checksum; [reports/test_evaluation.png](reports/test_evaluation.png) contains test PR and confusion-matrix plots. AP is the average-precision summary of the precision-recall curve, not accuracy or trapezoidal PR area.
+`train.py` overwrites `models/model.json`, `models/example_transaction.json`,
+`reports/metrics.json` and `reports/test_evaluation.png`. Record the current model SHA-256 first
+and check `git diff` afterwards; floating-point differences between Python builds can change the
+hash without changing any metric.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| [cloudguard/inference.py](cloudguard/inference.py) | Scoring with the Python standard library only — no numpy, no scikit-learn |
+| [cloudguard/lambda_handler.py](cloudguard/lambda_handler.py) | Kinesis handler: validation, inference, DynamoDB write, partial batch failures, stage timing |
+| [scripts/download_data.py](scripts/download_data.py) | Fetch and verify the dataset |
+| [scripts/train.py](scripts/train.py) | Deduplicate, split chronologically, train, select, export, parity-check |
+| [scripts/replay.py](scripts/replay.py) | Producer: per-run unique IDs, `PutRecords` batching, retries, measured TPS |
+| [scripts/package_lambda.py](scripts/package_lambda.py) | Build the 3.9 KB deployment ZIP |
+| [scripts/verify_deployment.py](scripts/verify_deployment.py) | 20-transaction cloud smoke test |
+| [scripts/collect_run.py](scripts/collect_run.py) | Join CloudWatch stage logs with the results table, emit percentiles |
+| [scripts/check_score_range.py](scripts/check_score_range.py) | Confirm no score falls below the DynamoDB number minimum |
+| [scripts/make_figures.py](scripts/make_figures.py) | Render the report figures from collected runs |
+| [scripts/build_infrastructure.py](scripts/build_infrastructure.py) | Generate the CloudFormation template |
+| [infra/](infra/README.md) | CloudFormation template — **written but never deployed** |
+| [dashboard/](dashboard/README.md) | Read-only Streamlit view of the results table |
+| [experiments/](experiments/README.md) | Experiment results, raw per-record timings, methodology |
+| [reports/](reports/) | Metrics, cloud evidence, figures, technical report |
+| [models/pretrained/](models/pretrained/README.md) | Licensed third-party reference models — archived only, never loaded |
+| [tests/](tests/test_inference.py) | 9 tests: feature-order invariance, label-leakage rejection, partial batch failure, duplicate keys, storage failure, observability fields, cold-start flag, score clamping, write logging |
+
+## Deploying
+
+The measured system was created by hand in the AWS console (`us-east-2`) and updated with
+`update-function-code`. `infra/cloudformation.json` provisions the same topology but has not been
+deployed to a live account, so the configuration in `experiments/README.md` is read back from the
+running resources rather than from the template.
+
+```bash
+python scripts/package_lambda.py
+aws lambda update-function-code --function-name FUNCTION --zip-file fileb://dist/cloudguard-lambda.zip
+python scripts/verify_deployment.py --stream STREAM --table TABLE --function FUNCTION
+```
+
+The function's execution role needs stream-scoped Kinesis read permissions, `dynamodb:PutItem` on
+the results table, `sqs:SendMessage` on the failure queue, and CloudWatch Logs. Enable
+**ReportBatchItemFailures** on the event source mapping and set a finite retry limit with an
+on-failure destination; otherwise malformed records are retried until they expire. Keep every
+resource in one region. See [infra/README.md](infra/README.md).
+
+Kinesis is **not** in the AWS free tier: one provisioned shard bills continuously whether or not
+traffic flows. Delete the stack when the demo is over.
+
+## Running an experiment
+
+```bash
+python scripts/replay.py --csv data/processed/test.csv --stream STREAM --region us-east-2 \
+       --limit 3000 --rate 10 --batch-size 10 --run-id e1-baseline-r1
+python scripts/collect_run.py --run-id e1-baseline-r1 --label "E1 baseline"
+python scripts/make_figures.py
+```
+
+`replay.py` writes producer counters to `experiments/runs/<run_id>/producer.json`.
+`collect_run.py` joins them with the structured write logs and the results table and writes
+`results.json` (percentiles, batch sizes, cold starts) and `stages.json` (per-record timings).
+Every transaction ID is unique per run, so repeated runs never overwrite each other's evidence.
 
 ## Data and experimental boundaries
 
-Original: [ULB / Worldline dataset](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud).
-Download mirror: the public CSV used by [TensorFlow's official tutorial](https://www.tensorflow.org/tutorials/structured_data/imbalanced_data).
-Source and SHA-256 are recorded in [reports/data_source.json](reports/data_source.json).
+Original dataset: [ULB / Worldline](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud).
+Download mirror: the CSV used by
+[TensorFlow's imbalanced-data tutorial](https://www.tensorflow.org/tutorials/structured_data/imbalanced_data).
+Source and SHA-256 recorded in [reports/data_source.json](reports/data_source.json).
 
-- `V1`–`V28` are already anonymized PCA features. We retain them and `Amount` as inputs. `Time` is used only to order/split transactions; `Class` is the target.
-- LR scaling is fit on training data only. RF uses unscaled features. No SMOTE, test-set balancing, or test-set threshold tuning.
-- Full raw data and generated replay CSVs are local-only (`.gitignore`), rather than committing a ~144 MiB CSV. The JSON model and one example public anonymized transaction are versioned.
-- `data/processed/test.csv`: the whole held-out test set with its natural class prevalence.
-- `data/processed/demo_curated.csv`: **curated** 100-row demo with up to 10 frauds. This is deliberately enriched for presentation; never use it to claim real-world precision or prevalence.
-- Scores are model outputs, **not calibrated fraud probabilities**, especially with class weighting. The threshold maximizes validation F1 for this coursework example; it does not optimize financial cost.
-- Only two days of anonymized historical data are available. Chronological evaluation is more realistic than random mixing, but cannot establish production performance or robustness to future drift.
+- `V1`–`V28` are already PCA-anonymised. They are used with `Amount`; `Time` only orders and
+  splits the data; `Class` is the target and **never enters an inference payload**.
+- Scaling is fitted on training data only. No SMOTE, no test-set balancing, no test-set threshold
+  tuning, no model reselection after seeing test results.
+- Scores are weighted-model outputs, **not calibrated probabilities**. The threshold of 0.999992
+  reflects the score distribution, not 99.999 % confidence.
+- A trivial always-legitimate classifier reaches 99.87 % accuracy on this set, which is why
+  accuracy is not reported.
+- `data/processed/test.csv` is the whole held-out test set at its natural prevalence.
+  `data/processed/demo_curated.csv` is a **deliberately enriched** 100-row demo with 10 frauds —
+  label it as curated and never use it to claim precision or prevalence.
+- Only two days of anonymised historical data exist. Chronological evaluation is more realistic
+  than random mixing but cannot establish production performance or robustness to drift.
+- Raw data and generated replay CSVs are local only; the JSON model and one anonymised example
+  transaction are versioned.
 
-## Kinesis / Lambda setup
+## External reference models
 
-For automated personal-account deployment, see [infra/README.md](infra/README.md). The generated CloudFormation template embeds the trained model and creates the stream, function, results table, execution role, logs, and failure destination.
-
-Keep resources in the same region. Follow the [official Kinesis/Lambda tutorial](https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis-example.html).
-
-1. Create a Kinesis **Data Stream** and a DynamoDB table whose partition key is `transaction_id` (String).
-2. Build `dist/cloudguard-lambda.zip` using `python scripts/package_lambda.py`.
-3. Create a Python 3.13 Lambda and upload the ZIP. Handler: `cloudguard.lambda_handler.handler`. Start with 256 MB memory and 30 s timeout, then measure actual usage.
-4. Give its execution role CloudWatch logging permissions, stream-scoped Kinesis read permissions, and `dynamodb:PutItem` for the specific results table. Use the official tutorial's read-policy template; avoid broad administrator permissions.
-5. Set environment variable `TABLE_NAME` to the table name. If omitted, the handler only logs predictions, useful for the first connectivity test.
-6. Add the Kinesis event source mapping. Start at `TRIM_HORIZON` for a new demo stream, batch size 10, and enable **ReportBatchItemFailures**. Set a finite retry limit (e.g. 3) and a failure destination before relying on the system; otherwise malformed records can be repeatedly retried. See [AWS partial batch documentation](https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-batchfailurereporting.html).
-7. With your local AWS profile configured, send transactions:
-
-```bash
-python scripts/replay.py --stream YOUR_STREAM --region YOUR_REGION --limit 20 --rate 1
-# Deliberately enriched demo, clearly label it as curated:
-python scripts/replay.py --csv data/processed/demo_curated.csv --stream YOUR_STREAM --region YOUR_REGION --limit 100 --rate 1
-```
-
-The producer needs `kinesis:PutRecord` on that stream. Do not put AWS keys in this repository. Batch retries can redeliver successful records; repeated transaction IDs overwrite the same DynamoDB item. This avoids duplicate rows, but is not a claim of exactly-once execution. The stored completion timestamp can change on retry. If computing latency from `sent_at`, synchronize producer clocks and define how retries are handled.
-
-Model inference uses only Python's standard library; Lambda's managed Python runtime supplies boto3 for DynamoDB. Training packages in `requirements.txt` are **not** needed in the Lambda ZIP. `models/model.joblib` is generated locally for sklearn inspection, while the portable JSON is the deployment artifact.
-
-## External pretrained reference artifacts
-
-Two licensed third-party models (SMOTE + Random Forest and XGBoost) are archived in [models/pretrained](models/pretrained/README.md), with pinned revisions, original licenses, and SHA-256 verification. Their upstream metrics are not our evaluation results. They have not been deserialized, integrated, or deployed, and the existing CloudGuard model remains the default.
+Two licensed third-party models (SMOTE + Random Forest, XGBoost) are archived in
+[models/pretrained](models/pretrained/README.md) with pinned revisions, original licences and
+SHA-256 verification. They have **not** been deserialised, evaluated, integrated or deployed, and
+their upstream metrics are not our results.
 
 ## References
 
-We independently implement standard sklearn baselines and retrain them on this project's own split; no third-party trained pickle/joblib is loaded.
+We independently implement standard scikit-learn baselines and retrain them on this project's own
+split; no third-party trained pickle or joblib is loaded.
 
-- [ULB practical fraud-detection handbook: baseline models](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/BaselineModeling.html) — methodological reference for LR and tree baselines. Its reported numbers use different data/splits and are not our results.
-- [TensorFlow: classification on imbalanced data](https://www.tensorflow.org/tutorials/structured_data/imbalanced_data) — dataset mirror, separated validation/test sets, and imbalanced evaluation. We use sklearn rather than its neural-network implementation.
-- [scikit-learn LogisticRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html)
-- [scikit-learn RandomForestClassifier](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html)
+- [ULB practical fraud-detection handbook — baseline modelling](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/BaselineModeling.html) — methodological reference; its numbers use different data and splits.
+- [TensorFlow: classification on imbalanced data](https://www.tensorflow.org/tutorials/structured_data/imbalanced_data) — dataset mirror and separated validation/test methodology.
+- [AWS Lambda with Kinesis](https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html) and [batch failure reporting](https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-batchfailurereporting.html).
+- [scikit-learn LogisticRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html) · [RandomForestClassifier](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html)
 
-For the presentation: explain that streaming is **replay of held-out historical data**, show test precision/recall/AP, and separately measure actual cloud latency. Do not describe a planned dashboard or untested cloud deployment as completed.
+中文版：[README.zh-CN.md](README.zh-CN.md)

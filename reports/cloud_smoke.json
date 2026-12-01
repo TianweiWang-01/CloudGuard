@@ -1,0 +1,101 @@
+{
+  "verified_at": "2026-12-01T06:44:07.048167+00:00",
+  "region": "us-east-2",
+  "resources": "resources supplied directly (stream=CloudComputingFinalProject_fraud_detection, table=CloudGuardFraudResults)",
+  "stream": {
+    "name": "CloudComputingFinalProject_fraud_detection",
+    "mode": "PROVISIONED",
+    "shards": 1,
+    "retention_hours": 24
+  },
+  "table": "CloudGuardFraudResults",
+  "scope": "Kinesis -> Lambda -> DynamoDB, curated held-out smoke batch",
+  "sent": 20,
+  "persisted": 20,
+  "prediction_matches": 20,
+  "predicted_frauds": 8,
+  "scores_clamped_to_zero": [],
+  "latency_seconds": {
+    "min": 2.664061,
+    "mean": 6.3025281,
+    "max": 8.921518
+  },
+  "limitations": "20 curated transactions and 4 invocations only; not a throughput benchmark, a latency benchmark, or a representative model evaluation. Cold-start counts are per batch, not per record. The curated sample is deliberately enriched with frauds and must not be used to infer prevalence or precision.",
+  "deployed": {
+    "runtime": "python3.12",
+    "memory_mb": 128,
+    "timeout_s": 30,
+    "handler": "cloudguard.lambda_handler.handler",
+    "code_size_bytes": 3906,
+    "model_version": "ulb-v1",
+    "model_sha256": "8b23ad9b94882423355aee7f962e3b5f49da987ad3f6c042bef39a3d9121dfc7",
+    "deployed_at": "2026-12-01T06:43:26+00:00"
+  },
+  "event_source_mapping": {
+    "batch_size": 10,
+    "batching_window_seconds": 0,
+    "maximum_retry_attempts": 2,
+    "bisect_batch_on_function_error": false,
+    "parallelization_factor": 1,
+    "starting_position": "TRIM_HORIZON",
+    "function_response_types": [
+      "ReportBatchItemFailures"
+    ],
+    "on_failure_destination": "arn:aws:sqs:us-east-2:<AWS_ACCOUNT_ID>:cloudguard-failures"
+  },
+  "observability": {
+    "invocations": 4,
+    "records": 20,
+    "cold_start_records": 8,
+    "in_cloud_latency_seconds": {
+      "n": 20,
+      "min": 2.936,
+      "p50": 6.8585,
+      "p95": 9.0024,
+      "max": 9.0024
+    },
+    "arrival_to_batch_start_seconds": {
+      "n": 20,
+      "min": 0.6246,
+      "p50": 3.358,
+      "p95": 7.189,
+      "max": 7.189
+    },
+    "model_inference_ms": {
+      "n": 20,
+      "min": 0.036,
+      "p50": 0.0385,
+      "p95": 19.106,
+      "max": 19.106
+    },
+    "dynamodb_write_ms": {
+      "n": 20,
+      "min": 20.578,
+      "p50": 39.7205,
+      "p95": 6921.361,
+      "max": 6921.361
+    },
+    "dynamodb_write_ms_excluding_first_write_per_environment": {
+      "n": 18,
+      "min": 20.578,
+      "p50": 39.7135,
+      "p95": 59.776,
+      "max": 59.776
+    },
+    "first_write_per_cold_environment_ms": [
+      6363.8,
+      6921.4
+    ]
+  },
+  "definitions": {
+    "in_cloud_latency": "write_done_at minus arrival_at; arrival_at is the Kinesis approximate arrival timestamp and write_done_at is logged after put_item returns. This is the primary system comparison measure and excludes producer clock skew.",
+    "arrival_to_batch_start": "batch_started_at minus arrival_at; polling and batching wait, shared by every record in a batch.",
+    "model_inference": "prediction_done_at minus prediction_started_at, measured with a monotonic clock.",
+    "dynamodb_write": "measured around put_item; the first write in a new execution environment also pays lazy boto3 import and resource construction."
+  },
+  "findings": [
+    "The first DynamoDB write in a new execution environment costs about 6.4 to 6.9 seconds because boto3 import and resource construction are lazy; steady-state writes are about 40 ms.",
+    "Model inference is about 0.04 ms at the median; two records reached about 19 ms, consistent with CPU time slicing at 128 MB.",
+    "Arrival to batch start dominates in-cloud latency in this smoke run because the verifier sends records one at a time over roughly ten seconds while batches of up to ten are polled."
+  ]
+}
