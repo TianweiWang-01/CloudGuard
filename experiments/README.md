@@ -1,11 +1,63 @@
 # System experiments
 
+[Project overview](../README.md) · [Technical report](../reports/CloudGuard_Technical_Report.pdf) · [Detection evaluation](../reports/RESULTS.md)
+
 Throughput and latency of the deployed Kinesis to Lambda to DynamoDB pipeline, replaying the
 held-out ULB test set at its natural class prevalence. Raw per-record timings are in
 `runs/<run_id>/stages.json`; per-run summaries and the exact configuration are in
 `runs/<run_id>/results.json`; producer-side counters are in `runs/<run_id>/producer.json`.
 
 Reproduce a run with `scripts/replay.py`, then summarise it with `scripts/collect_run.py`.
+
+## Collect a new run
+
+First generate the held-out replay CSV using the root training guide, deploy the pipeline,
+and configure an authenticated AWS profile. Run these commands from the repository root,
+replacing the resource placeholders:
+
+```bash
+export AWS_PROFILE=cloudguard
+export AWS_REGION=us-east-2
+export AWS_DEFAULT_REGION=us-east-2
+RUN_ID="trial-$(date -u +%Y%m%dT%H%M%SZ)"
+
+python scripts/replay.py --csv data/processed/test.csv \
+  --stream YOUR_STREAM --region "$AWS_REGION" --limit 3000 --rate 10 \
+  --batch-size 10 --run-id "$RUN_ID"
+
+# Wait for all records to persist before collecting the run.
+python scripts/collect_run.py --run-id "$RUN_ID" --region "$AWS_REGION" \
+  --table YOUR_TABLE --function YOUR_FUNCTION --label "10 TPS trial"
+```
+
+Use a new ID every time: IDs determine both the output directory and transaction keys.
+Reusing an ID can overwrite evidence and mix repeated attempts. Producer `--batch-size`
+controls records per send request; Lambda event source mapping batch size is configured separately.
+
+The collector reads logs from the **last 60 minutes** by default. Collect promptly after all
+records have persisted, allow for log delivery, or increase `--window-minutes` for a delayed
+collection while the logs remain available. Setting `AWS_DEFAULT_REGION` explicitly ensures
+the SDK clients use the intended region as well as the command-line arguments.
+
+| Output | Contents |
+|---|---|
+| `producer.json` | Requested, sent, failed and retried counts; actual sending throughput |
+| `results.json` | Persisted counts, invocation counts, throughput and latency summaries |
+| `stages.json` | Per-record timings, transaction IDs, request IDs and cold-start flags |
+
+`python scripts/make_figures.py` reads the fixed published run IDs listed below. It recreates
+the report figures; it does not automatically plot a newly collected run.
+
+## Published evidence
+
+The five benchmark directories are `e1-baseline-r1`, `e2-batch100-r1`, `e2-batch500-r1`,
+`e4-load50-r1`, and `e4-load100-r1`. `smoke-1ee0a1e08705` retains the collector verification
+data, and `poisontest` retains producer counters for the failure test described in
+[reports/failure_handling.json](../reports/failure_handling.json).
+
+New run directories, including presentation demos and ad hoc trials, stay local by default.
+To publish another run, review its contents and add its directory to the allowlist in
+the root `.gitignore`. Keep the runs above to reproduce the existing report figures.
 
 ## Configuration under test
 
@@ -14,7 +66,7 @@ by hand rather than from `infra/cloudformation.json`.
 
 | Component | Value |
 |---|---|
-| Region / account | us-east-2 / <AWS_ACCOUNT_ID> |
+| Region / account | `us-east-2` / account ID redacted |
 | Kinesis | PROVISIONED, 1 shard, 24 h retention |
 | Lambda | python3.12, 128 MB, 30 s timeout, handler `cloudguard.lambda_handler.handler` |
 | Model | `ulb-v1`, sha256 `8b23ad9b94882423355aee7f962e3b5f49da987ad3f6c042bef39a3d9121dfc7` |
@@ -35,7 +87,7 @@ attribute stored in the table is recorded before the write and must not be used 
 
 | Run | Target TPS | Measured send TPS | Processed rec/s | in_cloud p50 | p95 | p99 |
 |---|---:|---:|---:|---:|---:|---:|
-| `e1-baseline-r1` | 10 | 10.03 | 10.06 | 1.01 s | 1.27 s | 6.75 s |
+| `e1-baseline-r1` | 10 | 10.03 | 10.06 | 1.02 s | 1.27 s | 6.75 s |
 | `e4-load50-r1` | 50 | 50.32 | 23.37 | 35.42 s | 66.50 s | 69.22 s |
 | `e4-load100-r1` | 100 | 101.30 | 23.50 | 49.70 s | 93.52 s | 97.35 s |
 
@@ -47,7 +99,7 @@ batch size of 10 was reached on all 300 invocations of every run.
 Processed throughput is 23.37 and 23.50 records per second at 50 and 100 target TPS, a flat
 plateau, so the pipeline saturates between 10 and 50 TPS in this configuration. Beyond the
 plateau the arrival rate only changes how fast the backlog grows: median in-cloud latency rises
-from 1.01 s to 35.42 s to 49.70 s while throughput does not move.
+from 1.02 s to 35.42 s to 49.70 s while throughput does not move.
 
 The ceiling follows from the handler writing each record separately inside the batch:
 

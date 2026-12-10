@@ -1,10 +1,12 @@
 # Baseline training results
 
-## Ready to use without retraining for each demo
+[Project overview](../README.md) · [Report index](README.md) · [System experiments](../experiments/README.md)
+
+## Model selection
 
 The deployment artifact is `models/model.json`. It contains the model parameters, feature order, fitted scaler, and validation-selected classification threshold. Lambda inference uses the Python standard library and does not require sklearn.
 
-We independently trained Logistic Regression and Random Forest using common baselines discussed in the ULB practical handbook. We did not download or reuse third-party model weights. Model selection used validation AP, rather than choosing the model with the highest test score.
+We independently trained Logistic Regression and Random Forest using common baselines discussed in the ULB practical handbook. Neither candidate uses third-party model weights. The separately archived reference artifacts are unused by training and inference. Model selection used validation AP, rather than choosing the model with the highest test score.
 
 | Model | Validation AP | Validation precision | Validation recall | Validation F1 |
 |---|---:|---:|---:|---:|
@@ -36,12 +38,21 @@ This coursework baseline produces few false alarms but still misses a substantia
 
 See [test_evaluation.png](test_evaluation.png) for the chart and [metrics.json](metrics.json) for complete results and environment details.
 
-## Suggested presentation wording
+## Data scope
 
-“We trained two established machine-learning baselines locally, selected the model and threshold using validation data, and evaluated the frozen model on a later chronological test set with its natural class distribution. The cloud system only loads the model for inference, and the transaction stream replays historical held-out data.”
+The cloud system loads the frozen model for inference and replays historical held-out transactions.
+Formal detection metrics come from the full chronological test split with its natural class distribution.
 
 The complete raw dataset, test CSV, and demo CSV with an intentionally increased fraud proportion remain local. They can be regenerated using the download and training scripts. The curated demo CSV must not be used to calculate formal evaluation metrics.
 
-## Remaining work
+## Cloud verification and system results
 
-Live AWS deployment, end-to-end latency measurement, and the dashboard remain to be completed. This repository includes a Kinesis producer, Lambda handler, and ZIP packaging utility. Passing local tests does not establish that the integration has been verified on AWS.
+The manually deployed Kinesis → Lambda → DynamoDB pipeline passed a 20-transaction curated
+smoke test; the evidence is in [cloud_smoke.json](cloud_smoke.json). Failure isolation and the
+SQS destination were also verified; see [failure_handling.json](failure_handling.json).
+The read-only [dashboard](../dashboard/README.md) is implemented, and the measured throughput
+and latency results are documented in [experiments/README.md](../experiments/README.md).
+
+These system checks are separate from the held-out detection evaluation above. The
+CloudFormation template has not been deployed, and the system experiments have one run per
+configuration; those limitations remain.

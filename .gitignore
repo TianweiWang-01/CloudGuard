@@ -226,11 +226,37 @@ __marimo__/
 !.env.sample
 !.env.template
 
-# Local project notes, presentation materials, and earlier reference documents
+# Local archive, project notes, and earlier reference documents
+/.local/
 /CloudGuard 项目实施流程（Kinesis + Lambda）.md
-/cloudguard_finalproject_update.pptx
-/f6ec39687426fa00d2833e32b6c9462e.mp4
 /before/
+/image.png
+
+# Presentation decks, recordings, and their local build tools
+*.[pP][pP][tT]
+*.[pP][pP][tT][xX]
+*.[pP][pP][sS]
+*.[pP][pP][sS][xX]
+*.[kK][eE][yY]
+*.[mM][oO][vV]
+*.[mM][pP]4
+*.[mM]4[vV]
+*.[wW][eE][bB][mM]
+*.[mM][kK][vV]
+*.[aA][vV][iI]
+/presentations/
+/recordings/
+/scripts/make_slides.js
+
+# New experiment runs stay local until explicitly selected as published evidence.
+/experiments/runs/*
+!/experiments/runs/e1-baseline-r1/
+!/experiments/runs/e2-batch100-r1/
+!/experiments/runs/e2-batch500-r1/
+!/experiments/runs/e4-load50-r1/
+!/experiments/runs/e4-load100-r1/
+!/experiments/runs/poisontest/
+!/experiments/runs/smoke-1ee0a1e08705/
 
 # Downloaded transactions and local artifacts
 data/raw/*

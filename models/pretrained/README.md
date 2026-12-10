@@ -1,5 +1,7 @@
 # External pretrained reference models
 
+English | [简体中文](README.zh-CN.md) · [Deployment model](../README.md)
+
 These are third-party educational models trained on the ULB credit-card dataset. Their weights were downloaded, not trained by CloudGuard. They do not replace `../model.json`, and they are not bundled in the Lambda deployment.
 
 | Artifact | Upstream-reported test AP / PR-AUC | Precision | Recall | F1 | Upstream split |
@@ -48,4 +50,4 @@ The publisher specifies a DataFrame with 29 numeric columns: `V1` through `V28`,
 
 ## Evaluation boundary
 
-Both artifacts were trained on parts of the same public ULB dataset that CloudGuard uses. We cannot assume their training rows are disjoint from our test rows. Do not score them on our test set and report the output as an independent held-out comparison. Keep their published results separate, or retrain the corresponding algorithms with our own split for a controlled comparison. These pretrained artifacts alone do not solve the AWS account-plan restriction.
+Both artifacts were trained on parts of the same public ULB dataset that CloudGuard uses. We cannot assume their training rows are disjoint from our test rows. Do not score them on our test set and report the output as an independent held-out comparison. Keep their published results separate, or retrain the corresponding algorithms with our own split for a controlled comparison.

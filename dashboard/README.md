@@ -1,50 +1,79 @@
-# Demo dashboard
+# Streamlit dashboard
 
-Read-only Streamlit view of the CloudGuard results table: recent transactions, `prediction=1`
-alerts, per-minute processed counts, and the model-flagged rate. It runs locally and writes nothing.
+English | [简体中文](README.zh-CN.md) · [Project overview](../README.md)
 
-Requires a deployed stack (see [../infra/README.md](../infra/README.md)); there is no offline mode.
+A local, read-only monitor for an existing CloudGuard DynamoDB results table. It shows unique
+transactions, model-flagged records, processing counts per minute, and the latest processing time.
+It requires AWS access to the table and has no offline data mode. A manually created table or a
+[template deployment](../infra/README.md) can supply the data.
 
-## Run
+## Start the dashboard
+
+Run from the repository root. Use a dedicated profile with read-only access to the results table,
+and replace `YOUR_TABLE` with the deployed table name:
 
 ```bash
-python3 -m venv .venv-dashboard
+python3.13 -m venv .venv-dashboard
 source .venv-dashboard/bin/activate
-pip install -r dashboard/requirements.txt
-export AWS_PROFILE=cloudguard-dashboard AWS_REGION=us-east-1
-export CLOUDGUARD_TABLE=$(aws cloudformation describe-stacks --stack-name cloudguard-demo \
-  --query "Stacks[0].Outputs[?OutputKey=='TableName'].OutputValue" --output text \
-  --profile cloudguard --region us-east-1)
-streamlit run dashboard/app.py
+python -m pip install -r dashboard/requirements.txt
+export AWS_PROFILE=cloudguard-dashboard
+export AWS_REGION=us-east-2
+export AWS_DEFAULT_REGION=us-east-2
+export CLOUDGUARD_TABLE=YOUR_TABLE
+streamlit run dashboard/app.py --server.address 127.0.0.1
 ```
 
-Open `http://localhost:8501`, then send transactions in another shell:
+Open `http://localhost:8501`. The table and region can also be entered in the sidebar. For a
+CloudFormation deployment, use its `TableName` output. Auto-refresh runs every five seconds;
+**Refresh now** clears the cached scan. Keep credentials outside the repository.
+
+To send transactions, use a separate shell with the main project dependencies and a profile
+permitted to write to Kinesis. Prepare `data/processed/test.csv` using the root training guide:
 
 ```bash
-python scripts/replay.py --stream YOUR_STREAM --region us-east-1 --limit 20 --rate 1
+export AWS_PROFILE=cloudguard
+python scripts/replay.py --stream YOUR_STREAM --region us-east-2 \
+  --limit 20 --rate 1 --run-id "dashboard-$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
-Keep it on localhost. Do not expose it publicly and do not commit `.streamlit/secrets.toml`.
+A small natural-prevalence sample may produce no alerts. The generated `demo_curated.csv` is
+available for an explicitly labelled, enriched demonstration; keep it separate from benchmark runs.
 
-## Permissions
+## Read-only permissions
 
-Use a separate read-only identity. Do not add read permissions to the Lambda execution role.
+The dashboard identity needs `dynamodb:Scan` on the results table. Replace the ARN below with the
+actual table ARN. Keep this identity separate from the producer and Lambda execution role:
 
 ```json
-{"Version": "2012-10-17", "Statement": [
-  {"Effect": "Allow", "Action": "dynamodb:Scan", "Resource": "RESULTS_TABLE_ARN"}]}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow", "Action": "dynamodb:Scan", "Resource": "RESULTS_TABLE_ARN"}
+  ]
+}
 ```
+
+## Reading the page
+
+| View | Meaning |
+|---|---|
+| Unique transactions | Loaded rows deduplicated by `transaction_id` |
+| Model-flagged / alerts | Records with `prediction=1`; scores display nine decimal places |
+| Model-flagged rate | Fraction of selected, loaded transactions flagged by the model |
+| Last processed | Age of the newest stored `processed_at` |
+| Processed per minute | Counts grouped by `processed_at`, displayed in UTC |
+| Runs selector | Filters the loaded data using `run_id`, with a prefix fallback for older rows |
+
+Flags are model decisions, and scores are uncalibrated. The flagged rate cannot establish fraud
+prevalence, and the page has no ground-truth labels for calculating precision or recall.
 
 ## Limits
 
-- The table has only a partition key, so the page scans with pagination and sorts in the
-  application. Scan order is unspecified. It reads at most 5,000 items; a time-based index would
-  be needed at larger volumes.
-- Counts are deduplicated by `transaction_id`. They exclude retried deliveries and are not Lambda
-  invocation counts.
-- **Model-flagged rate is not fraud prevalence.** Curated demo runs are deliberately enriched;
-  select runs separately and label them as curated when presenting.
-- `run_id` is not written by the current handler. Until it is added, the page groups by the
-  `transaction_id` prefix, which is a display heuristic, not a run identifier.
-- `processed_at` is recorded before the DynamoDB write returns, so refresh age is not an
-  end-to-end latency measurement.
+The page scans with pagination, loads at most **25,000 items**, and sorts them locally. DynamoDB
+scan order is unspecified. If truncated, every count and rate describes the loaded subset;
+selecting a run afterwards does not fetch missing rows. A suitable index and query design would
+be needed for larger datasets. Scanning repeatedly also consumes table read capacity.
+
+Repeated deliveries overwrite the same transaction key, so counts exclude duplicate deliveries
+and cannot be interpreted as Lambda invocation counts. `processed_at` is recorded before the
+write returns; use the [experiment logs](../experiments/README.md) for write-completion latency.

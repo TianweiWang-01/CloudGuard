@@ -34,20 +34,21 @@ def load(run):
             json.loads((ROOT / f'experiments/runs/{run}/stages.json').read_text()))
 
 def fig_saturation():
-    runs = ['e1-baseline-r1', 'e4-load50-r1', 'e4-load100-r1']
-    offered, processed, p50 = [], [], []
-    for run in runs:
+    runs = [('e1-baseline-r1', 10), ('e4-load50-r1', 50), ('e4-load100-r1', 100)]
+    offered, processed, p50, target = [], [], [], []
+    for run, goal in runs:
         r, _ = load(run)
         offered.append(r['producer']['actual_tps'])
         processed.append(r['processed_throughput_rps'])
         p50.append(r['latency']['in_cloud_seconds']['p50'])
+        target.append(goal)
     fig, (a, b) = plt.subplots(1, 2, figsize=(9, 3.4), constrained_layout=True)
 
     limit = max(offered) * 1.08
     a.plot([0, limit], [0, limit], linestyle=(0, (4, 3)), color=GRID, linewidth=1.5, zorder=1)
     a.annotate('keeps up with input', (limit * .62, limit * .62), color=MUTED, fontsize=8,
                rotation=38, rotation_mode='anchor', va='bottom')
-    a.plot(offered, processed, color=BLUE, marker='o', zorder=3,
+    a.plot(offered, processed, color=BLUE, marker='o', linestyle='none', zorder=3,
            markeredgecolor=SURFACE, markeredgewidth=2)
     for x, y in zip(offered, processed):
         a.annotate(f'{y:.1f}', (x, y), textcoords='offset points', xytext=(0, -16),
@@ -59,11 +60,13 @@ def fig_saturation():
     a.set_title('Throughput saturates at 23.5 records/s')
     tidy(a)
 
-    bars = b.bar([f'{o:.0f}' for o in offered], p50, color=BLUE, width=.55)
+    # Categories are the target rates; the measured send rates (10.03, 50.32, 101.30) sit on
+    # the left panel's x-axis, so rounding them here would read as a third, different number.
+    bars = b.bar([str(t) for t in target], p50, color=BLUE, width=.55)
     for bar, value in zip(bars, p50):
         b.annotate(f'{value:.1f} s', (bar.get_x() + bar.get_width() / 2, value),
                    textcoords='offset points', xytext=(0, 4), ha='center', color=INK, fontsize=8.5)
-    b.set(xlabel='Offered load (records/s)', ylabel='Median in-cloud latency (s)')
+    b.set(xlabel='Target offered load (records/s)', ylabel='Median in-cloud latency (s)')
     b.set_title('Latency grows once saturated')
     tidy(b)
     fig.savefig(OUT / 'fig1_saturation.png', bbox_inches='tight')

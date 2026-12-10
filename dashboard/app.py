@@ -8,7 +8,9 @@ import pandas as pd
 import streamlit as st
 
 FIELDS = ['transaction_id', 'run_id', 'score', 'prediction', 'model_version', 'sent_at', 'processed_at']
-MAX_ITEMS = 5000
+# Scores sit either very close to 0 or very close to 1; two decimals would read as a flat 1.00.
+COLUMNS = {'score': {'format': '%.9f'}}
+MAX_ITEMS = 25000
 
 st.set_page_config(page_title='CloudGuard', layout='wide')
 
@@ -72,7 +74,11 @@ def view():
         st.warning('Table is empty. Send transactions with scripts/replay.py.')
         return
     if truncated:
-        st.warning(f'Showing the first {MAX_ITEMS} items only.')
+        # Scan order is unspecified, so a truncated read is an arbitrary subset:
+        # per-run counts and rates below describe what was loaded, not the table.
+        st.warning(f'Loaded the first {MAX_ITEMS:,} items. DynamoDB scan order is unspecified, '
+                   'so this is an arbitrary subset and every count and rate below describes '
+                   'only what was loaded. Filter to one run, or raise MAX_ITEMS.')
 
     runs = sorted(data['run_id'].dropna().unique())
     chosen = st.multiselect('Runs (keep curated demo and natural-prevalence runs separate)',
@@ -85,7 +91,10 @@ def view():
     flagged = int((view_data['prediction'] == 1).sum())
     latest = view_data['processed_at'].max()
     age = (datetime.now(timezone.utc) - latest.to_pydatetime()).total_seconds() if pd.notna(latest) else None
-    per_minute = view_data['processed_at'].dt.floor('min').value_counts().sort_index()
+    # Vega renders tz-aware values in the browser's zone; drop the tz so the chart
+    # shows the same UTC wall-clock time as the tables below.
+    per_minute = (view_data['processed_at'].dt.floor('min').dt.tz_localize(None)
+                  .value_counts().sort_index())
 
     columns = st.columns(4)
     columns[0].metric('Unique transactions', len(view_data))
@@ -98,13 +107,13 @@ def view():
     st.subheader(f'Alerts — prediction = 1 ({flagged})')
     alerts = view_data[view_data['prediction'] == 1]
     st.dataframe(alerts if not alerts.empty else pd.DataFrame(columns=FIELDS),
-                 width='stretch', hide_index=True)
+                 width='stretch', hide_index=True, column_config=COLUMNS)
 
     st.subheader('Processed per minute')
     st.bar_chart(per_minute, x_label='processed_at (UTC)', y_label='transactions')
 
     st.subheader('Recent transactions')
-    st.dataframe(view_data.head(200), width='stretch', hide_index=True)
+    st.dataframe(view_data.head(200), width='stretch', hide_index=True, column_config=COLUMNS)
     st.caption('`processed_at` is recorded before the DynamoDB write returns, so it is not a '
                'write-completion time and must not be used as an end-to-end latency result.')
 

@@ -168,7 +168,8 @@ alarms out of 56,672 legitimate transactions.</p>
 <p class="note"><strong>How to read these numbers.</strong> The model misses roughly a third of
 frauds. Its outputs are weighted-model scores, not calibrated probabilities: the selected threshold
 of 0.999992 reflects the score distribution, not 99.999 % confidence. A trivial always-legitimate
-classifier would reach 99.87 % accuracy on this set, which is why accuracy is not reported.</p>
+classifier would reach 99.87 % accuracy <em>on this test set</em> (74 frauds in 56,746 rows),
+which is why accuracy is not reported.</p>
 
 <h3>4.2 Dependency-free inference</h3>
 
