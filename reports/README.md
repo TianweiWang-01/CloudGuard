@@ -1,6 +1,6 @@
 # Reports and evidence
 
-English | [简体中文](README.zh-CN.md) · [Project overview](../README.md)
+[Project overview](../README.md)
 
 This directory contains the technical report and evidence supporting the published model and
 system results. Start with the PDF for the full study, or use the files below to trace a claim.
