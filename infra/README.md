@@ -1,6 +1,6 @@
 # AWS deployment
 
-English | [简体中文](README.zh-CN.md) · [Project overview](../README.md)
+[Project overview](../README.md)
 
 The [CloudFormation template](cloudformation.json) provisions a Kinesis stream, inference Lambda,
 on-demand DynamoDB results table, SQS failure destination, log group, execution role, and event
