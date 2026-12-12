@@ -1,6 +1,6 @@
 # Streamlit dashboard
 
-English | [简体中文](README.zh-CN.md) · [Project overview](../README.md)
+[Project overview](../README.md)
 
 A local, read-only monitor for an existing CloudGuard DynamoDB results table. It shows unique
 transactions, model-flagged records, processing counts per minute, and the latest processing time.
