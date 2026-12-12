@@ -1,6 +1,6 @@
 # CloudGuard
 
-English | [简体中文](README.zh-CN.md)
+
 
 **Near-real-time fraud inference with Amazon Kinesis, AWS Lambda, and DynamoDB.**
 
