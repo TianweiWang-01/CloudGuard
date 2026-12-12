@@ -1,0 +1,204 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\title{CloudGuard Final Project Technical Report\\[0.4em]
+\large Credit Card Fraud Detection on AWS}
+\author{Lian Lian, Tianwei Wang, Howard Hsu, and Ezra Lin}
+\date{ December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+CloudGuard replays credit-card transactions through Amazon Kinesis Data Streams,
+scores them in AWS Lambda, and stores predictions in DynamoDB. The original
+pipeline processed about 23.5 records per second at the higher tested input rates.
+Handler timings and a batch-size experiment pointed to sequential database writes.
+In a follow-up experiment, batching those writes increased mean whole-run
+throughput from 23.7 to 81.5 records per second. DynamoDB stored all 18,000 expected results. Prediction labels and scores
+matched local inference.
+\end{abstract}
+
+\section{Introduction}
+Delayed fraud scores are less useful when a payment decision is time-sensitive.
+Even when model inference is fast, transactions can wait in a queue if a
+pipeline receives them faster than it can process and store the results.
+We built CloudGuard, a streaming fraud-scoring prototype on AWS, to measure
+how throughput and latency change as transactions arrive faster. We replayed a
+public dataset to control the workload and check the predictions against
+local inference.
+
+Our initial proposal paired Apache Kafka with EC2. Following the
+instructor's guidance, we chose Amazon Kinesis Data Streams so the team
+could study buffering, batching, and backlog without operating Kafka
+brokers or configuring their EC2 networking. Kinesis buffers transactions
+during bursts, Lambda processes the stream in batches, and DynamoDB stores
+the results for inspection. We measured latency from arrival in Kinesis to confirmation of the database write.
+
+We first checked that transactions passed through the deployed system
+and that the stored predictions matched local inference. We then raised
+the input rate to see where the pipeline fell behind. The timing measurements
+and an experiment with larger Lambda batches pointed to sequential database
+writes. We then tested whether submitting several results in one database request
+would increase throughput and reduce latency while preserving the predictions.
+
+\section{System design}
+A Python producer replays held-out transactions without their fraud labels.
+Kinesis buffers the records, and an event source mapping polls the stream and
+invokes Lambda with a batch. The function validates each record, computes a
+fraud score, and stores the score and prediction in DynamoDB. A local Streamlit
+dashboard reads the results and displays flagged transactions. The function logs write confirmations to CloudWatch. After retries are
+exhausted, Lambda stores failed-batch metadata in an Amazon SQS queue for later investigation.
+
+We deployed the system manually. The deployment
+used one provisioned Kinesis shard, Python 3.12, 128 MB of Lambda memory,
+a 30-second timeout, and an on-demand DynamoDB table. The default mapping
+used a batch size of 10, no batching window, two retries, and a parallelization
+factor of one. The table uses the transaction ID as its key, so repeated writes
+to that key replace the stored item.
+
+\section{Dataset and offline model}
+The credit card fraud dataset released by Worldline and the Machine Learning
+Group at Université Libre de Bruxelles (ULB) contains 284,807 transactions,
+including 492 fraudulent transactions (0.17\%) \cite{ulb-dataset,ulb}. We removed 1,081 exact duplicates and split
+the remaining records in chronological order into training, validation, and test sets of
+170,235, 56,745, and 56,746 rows. The model uses 28 anonymized features and
+the transaction amount.
+
+We compared class-weighted logistic regression and a random forest. Logistic
+regression had higher validation average precision (0.773 versus 0.761),
+while the random forest had higher validation F1 at its own threshold
+(0.84 versus 0.80). We selected logistic regression by average precision and
+chose the threshold that maximized validation F1. On the held-out test set the
+model achieved 94.2\% precision, 66.2\% recall, 0.78 F1, and 0.75 average
+precision. It detected 49 of 74 frauds and produced three false alarms.
+The Lambda package stores the scaler parameters, coefficients, and threshold
+in JSON. The handler computes scores in pure Python.
+
+\section{Baseline load experiment}
+After checking the deployment, we replayed 3,000 transactions per run at
+target rates of 10, 50, and 100 records per second. We ran each setting once. We measured in-cloud latency from the
+approximate Kinesis arrival time to successful database write confirmation.
+All 3,000 transactions per run reached DynamoDB. We calculated baseline
+processed throughput over the span from the first to the last logged write
+completion. At the two higher rates the consumer fell
+behind, and median latency rose as records waited in Kinesis.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{rrrrrr}
+\hline
+Target/s & Sent/s & Processed/s & P50 (s) & P95 (s) & P99 (s) \\
+\hline
+10 & 10.0 & 10.1 & 1.0 & 1.3 & 6.7 \\
+50 & 50.3 & 23.4 & 35.4 & 66.5 & 69.2 \\
+100 & 101.3 & 23.5 & 49.7 & 93.5 & 97.4 \\
+\hline
+\end{tabular}
+\caption{Measured input rates, processed throughput, and in-cloud latency with sequential writes.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_results.pdf}
+\caption{Baseline throughput across input rates (left) and per-record latency in the 10 records/s run (right).}
+\end{figure}
+
+Median model inference took 0.038 ms and the median database write took
+39.7 ms. A batch of 10 took about 425 ms, consistent with the observed
+23.5 records/s. Increasing the Lambda input batch size to 100 and 500
+yielded 21.2 and 25.1 records/s, respectively. The handler still waited
+for each database write before writing the next record. At a batch size of 500, the mean time per invocation was 19.9 seconds,
+leaving about 10 seconds of the 30-second timeout.
+
+At 10 records/s, the first write in a new environment took 7.0 seconds,
+including lazy initialization. In a separate failure-handling test of the original handler, we sent a
+malformed record followed by valid records.
+The malformed record exhausted its retries, and Lambda sent the failure
+metadata to SQS. DynamoDB stored all 20 valid records. In the sequential-write run with a Lambda batch size of 100, CloudWatch
+logged 3,020 writes for 3,000 unique transaction IDs. Twenty IDs appeared
+twice. Each repeated write overwrote the item with the same transaction
+ID, leaving 3,000 items for the run in DynamoDB.
+
+\section{Follow-up experiment: batch writes}
+The baseline tests showed that a larger Lambda input batch still incurred
+one database request per record. To reduce the time spent waiting for those
+requests, we used DynamoDB's \texttt{BatchWriteItem} API to submit multiple items in one
+request and retried unprocessed items with backoff \cite{batch}. Both implementations
+used the same model. The producer ran in CloudShell in the deployment region. For each write mode,
+we replayed the same 3,000 held-out transactions three times at a target of
+100 records/s with a Lambda batch size of 10.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_write_comparison.png}
+\caption{Whole-run throughput and in-cloud latency by write mode. Each dot represents
+one run. Each latency bar averages the percentiles calculated separately
+for the runs in that write mode.}
+\end{figure}
+
+Mean whole-run throughput rose from 23.7 to 81.5 records/s, a factor of 3.45.
+The mean of the run-level medians fell from 56.0 to 10.8 seconds, and the
+average run-level P95 fell from 93.0 to 14.1 seconds. We replayed the same sample in each run and verified that all 18,000 expected
+outputs across the six runs were present. Prediction labels and scores matched local inference in
+every run. The collected logs showed no duplicate successful-write confirmations.
+
+We calculated whole-run throughput by dividing the number of unique records
+with confirmed writes by the interval from the first Kinesis arrival to the
+last of their first write confirmations. The interval includes startup and
+the time needed to clear the backlog. The comparison uses the same metric
+for both write modes. The earlier baseline table uses the shorter span
+between write completions. The finite runs
+leave sustained capacity undetermined. The batch implementation also changed
+SDK timeout and retry settings, so the measured improvement applies to the
+implemented version as a whole. Prediction parity measures deployment
+consistency. The held-out metrics above measure model quality.
+
+\section{Lessons and next steps}
+The original workload measurements identified sequential database writes as
+the main constraint. In the follow-up experiment, batch writes increased throughput and reduced
+latency. The model predictions remained the same. The choice of timestamp affects the latency measurement. The item timestamp
+precedes write completion, so the collector uses the CloudWatch log emitted
+after DynamoDB confirms the write.
+
+Longer replays would show whether throughput and backlog stabilize under
+sustained load. Comparing new and reused Lambda environments would help
+quantify startup costs. Tests with partial failures, timeouts, and repeated
+deliveries would help evaluate batch-write recovery. Rebuilding the system from the
+CloudFormation template would test deployment reproducibility. If backlog
+persists after those checks, parallel processing can be evaluated alongside
+latency, error rates, and cost. A separate model study could choose a
+threshold based on the costs of missed fraud and false alarms.
+
+
+\begin{thebibliography}{9}
+
+\bibitem{ulb-dataset}
+Machine Learning Group, Université Libre de Bruxelles, and Worldline.
+\emph{Credit Card Fraud Detection} [Data set]. Kaggle.
+\url{https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud}
+
+\bibitem{ulb}
+A. Dal Pozzolo, O. Caelen, R. A. Johnson, and G. Bontempi.
+``Calibrating Probability with Undersampling for Unbalanced Classification.''
+In \emph{2015 IEEE Symposium Series on Computational Intelligence},
+pp.~159--166, 2015.
+\url{https://doi.org/10.1109/SSCI.2015.33}
+
+\bibitem{batch}
+Amazon Web Services.
+``BatchWriteItem.'' \emph{Amazon DynamoDB API Reference}.
+\url{https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html}
+
+\end{thebibliography}
+
+% Add to the preamble, before \begin{document}.
+
+
+% Add near the end of the report, before \begin{thebibliography}.
+\section*{Project Repository}
+The CloudGuard source code and project documentation are available at
+\url{https://github.com/TianweiWang-01/CloudGuard}.
+
+\end{document}
