@@ -1,6 +1,6 @@
 # Deployment model
 
-English | [简体中文](README.zh-CN.md) · [Project overview](../README.md)
+[Project overview](../README.md)
 
 CloudGuard deploys its own **class-weighted Logistic Regression** model, exported as JSON for
 inference using only the Python standard library. Training compares it with Random Forest and
