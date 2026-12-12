@@ -1,6 +1,6 @@
 # External pretrained reference models
 
-English | [简体中文](README.zh-CN.md) · [Deployment model](../README.md)
+[Deployment model](../README.md)
 
 These are third-party educational models trained on the ULB credit-card dataset. Their weights were downloaded, not trained by CloudGuard. They do not replace `../model.json`, and they are not bundled in the Lambda deployment.
 
